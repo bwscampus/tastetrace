@@ -99,6 +99,8 @@ async def test_the_symptom_catalog_carries_the_defaults_and_custom_additions(cli
     assert "Diarrhea" in bowel and "Constipation" in bowel
     assert "Vomiting" in [sub["name"] for sub in defaults["nausea"]["subtypes"]]
     assert "Hives" in [sub["name"] for sub in defaults["skin_flare"]["subtypes"]]
+    assert "Trouble Focusing" in [sub["name"] for sub in defaults["focus_behavior"]["subtypes"]]
+    assert "congestion" not in defaults
     assert defaults["fatigue"]["subtypes"] == []
 
     added = await client.post("/api/symptom-catalog", headers=auth, json={"name": "Night Sweats"})
