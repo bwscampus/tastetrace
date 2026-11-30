@@ -76,9 +76,24 @@ public struct SymptomCatalogItem: Codable, Equatable, Hashable, Identifiable, Se
     public let name: String
     public let emoji: String
     public let bodyRegion: String?
+    /// The specifics under a general symptom (Abnormal Bowel → Diarrhea, …).
+    /// Each is logged as a symptom of its own.
+    public let subtypes: [SymptomCatalogItem]
     public var id: String { key }
-    public init(key: String, name: String, emoji: String, bodyRegion: String?) {
-        self.key = key; self.name = name; self.emoji = emoji; self.bodyRegion = bodyRegion
+    public init(key: String, name: String, emoji: String, bodyRegion: String?, subtypes: [SymptomCatalogItem] = []) {
+        self.key = key; self.name = name; self.emoji = emoji; self.bodyRegion = bodyRegion; self.subtypes = subtypes
+    }
+
+    private enum CodingKeys: String, CodingKey { case key, name, emoji, bodyRegion, subtypes }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        name = try c.decode(String.self, forKey: .name)
+        emoji = try c.decode(String.self, forKey: .emoji)
+        bodyRegion = try c.decodeIfPresent(String.self, forKey: .bodyRegion)
+        // Older servers send no specifics.
+        subtypes = try c.decodeIfPresent([SymptomCatalogItem].self, forKey: .subtypes) ?? []
     }
 }
 

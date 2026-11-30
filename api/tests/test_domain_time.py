@@ -51,6 +51,8 @@ def test_the_two_symptom_scales_agree():
 
 def test_catalog_lookup_and_custom_keys():
     assert catalog_by_name("acid reflux").key == "acid_reflux"
-    assert catalog_by_name("Brain fog") is None
+    assert catalog_by_name("vomiting").key == "nausea.vomiting"
+    assert catalog_by_name("vomiting").parent_key == "nausea"
+    assert catalog_by_name("Night sweats") is None
     assert custom_symptom_key(" Brain Fog! ") == "custom:brain-fog"
     assert custom_symptom_key("???") == "custom:symptom"

@@ -47,12 +47,14 @@ struct QuickLogView: View {
             .background(TTColor.card, in: Capsule())
             .overlay(Capsule().stroke(TTColor.primary, lineWidth: 1.5))
 
-            SectionLabel("Digestive discomfort grid")
+            SectionLabel("Symptom grid")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(model.gridItems) { item in
                     SymptomGridCard(item: item, intensity: model.selections[item.key],
+                                    pickedSpecifics: model.specifics[item.key] ?? [],
                                     onToggle: { model.toggle(item) },
-                                    onIntensity: { model.setIntensity($0, for: item) })
+                                    onIntensity: { model.setIntensity($0, for: item) },
+                                    onSpecific: { model.toggleSpecific($0, of: item) })
                 }
             }
             if model.gridItems.isEmpty {
@@ -103,13 +105,24 @@ struct QuickLogView: View {
 }
 
 /// One grid cell: emoji, name, body region, 1–5 intensity picker, checkmark when selected.
+/// A general symptom also has a dropdown of its specifics under the intensity picker.
 struct SymptomGridCard: View {
     let item: SymptomCatalogItem
     let intensity: Int?
+    var pickedSpecifics: Set<String> = []
     let onToggle: () -> Void
     let onIntensity: (Int) -> Void
+    var onSpecific: (SymptomCatalogItem) -> Void = { _ in }
+
+    @State private var showSpecifics = false
 
     private var selected: Bool { intensity != nil }
+
+    /// "Specifics" until some are picked, then the picked names.
+    private var specificsLabel: String {
+        let picked = item.subtypes.filter { pickedSpecifics.contains($0.key) }.map(\.name)
+        return picked.isEmpty ? "Specifics" : picked.joined(separator: ", ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -145,6 +158,52 @@ struct SymptomGridCard: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(item.name) intensity \(level)")
+                }
+            }
+            if !item.subtypes.isEmpty {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { showSpecifics.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Text(specificsLabel)
+                            .font(TTFont.captionSemibold)
+                            .foregroundStyle(pickedSpecifics.isEmpty ? TTColor.navy : TTColor.primary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(TTColor.textSecondary)
+                            .rotationEffect(.degrees(showSpecifics ? 180 : 0))
+                    }
+                    .padding(.horizontal, 10).frame(height: 34)
+                    .background(TTColor.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(TTColor.cardBorder, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.name) specifics")
+                .accessibilityValue(pickedSpecifics.isEmpty ? "None" : specificsLabel)
+
+                if showSpecifics {
+                    VStack(spacing: 0) {
+                        ForEach(item.subtypes) { subtype in
+                            let picked = pickedSpecifics.contains(subtype.key)
+                            Button { onSpecific(subtype) } label: {
+                                HStack(spacing: 8) {
+                                    Text(subtype.name).font(TTFont.caption).foregroundStyle(TTColor.navy).lineLimit(1).minimumScaleFactor(0.85)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: picked ? "checkmark.square.fill" : "square")
+                                        .font(.system(size: 16))
+                                        .foregroundStyle(picked ? TTColor.primary : TTColor.cardBorder)
+                                }
+                                .padding(.horizontal, 10).frame(minHeight: 32)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(picked ? .isSelected : [])
+                            if subtype.id != item.subtypes.last?.id { Divider().overlay(TTColor.cardBorder) }
+                        }
+                    }
+                    .background(TTColor.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(TTColor.cardBorder, lineWidth: 1))
                 }
             }
         }

@@ -57,6 +57,18 @@ final class APIClientTests: XCTestCase {
         try transport.stub("GET", "/api/symptom-catalog", fixture: "catalog")
         let catalog = try await client.symptomCatalog()
         XCTAssertEqual(catalog.all.map(\.key), ["acid_reflux", "custom:brain-fog"])
+        XCTAssertEqual(catalog.defaults[0].subtypes, [], "an older server sends no specifics")
+    }
+
+    func testCatalogDecodesSpecifics() throws {
+        let json = #"""
+        {"defaults":[{"key":"nausea","name":"Nausea","emoji":"🤢","bodyRegion":"Stomach",
+          "subtypes":[{"key":"nausea.vomiting","name":"Vomiting","emoji":"🤮","bodyRegion":"Stomach","subtypes":[]}]}],
+         "custom":[]}
+        """#
+        let catalog = try JSONCoding.decoder.decode(SymptomCatalog.self, from: Data(json.utf8))
+        XCTAssertEqual(catalog.defaults[0].subtypes.map(\.name), ["Vomiting"])
+        XCTAssertEqual(catalog.defaults[0].subtypes[0].key, "nausea.vomiting")
     }
 
     func testCoverageDecodes() async throws {

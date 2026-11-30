@@ -68,16 +68,46 @@ async def test_quick_log_posts_several_symptoms_at_one_moment(client):
     assert batch.json()[1]["emoji"] == "🎈"
 
 
-async def test_the_symptom_catalog_carries_the_six_defaults_and_custom_additions(client):
+async def test_a_specific_logs_as_its_own_symptom(client):
+    auth = await register_and_login(client, "taylor@example.com")
+
+    batch = await client.post(
+        "/api/symptoms/batch",
+        headers=auth,
+        json={
+            "timestamp": "2026-09-11T21:29:00Z",
+            "tz": TZ,
+            "items": [{"name": "Diarrhea", "catalogKey": "abnormal_bowel.diarrhea", "intensity": 4}],
+        },
+    )
+    assert batch.status_code == 201, batch.text
+    logged = batch.json()[0]
+    assert logged["name"] == "Diarrhea"
+    assert logged["catalogKey"] == "abnormal_bowel.diarrhea"
+    assert logged["emoji"] == "💧"
+    assert logged["bodyRegion"] == "Lower GI Tract"
+
+
+async def test_the_symptom_catalog_carries_the_defaults_and_custom_additions(client):
     auth = await register_and_login(client, "taylor@example.com")
 
     catalog = await client.get("/api/symptom-catalog", headers=auth)
-    assert len(catalog.json()["defaults"]) == 6
+    defaults = {item["key"]: item for item in catalog.json()["defaults"]}
+    assert len(defaults) == 12
     assert catalog.json()["custom"] == []
+    bowel = [sub["name"] for sub in defaults["abnormal_bowel"]["subtypes"]]
+    assert "Diarrhea" in bowel and "Constipation" in bowel
+    assert "Vomiting" in [sub["name"] for sub in defaults["nausea"]["subtypes"]]
+    assert "Hives" in [sub["name"] for sub in defaults["skin_flare"]["subtypes"]]
+    assert "Trouble Focusing" in [sub["name"] for sub in defaults["focus_behavior"]["subtypes"]]
+    assert "congestion" not in defaults
+    assert defaults["bloating"]["subtypes"] == []
+    assert [sub["name"] for sub in defaults["fatigue_fog"]["subtypes"]] == ["Fatigue", "Brain Fog"]
+    assert "Dizziness" in [sub["name"] for sub in defaults["headache"]["subtypes"]]
 
-    added = await client.post("/api/symptom-catalog", headers=auth, json={"name": "Brain Fog"})
+    added = await client.post("/api/symptom-catalog", headers=auth, json={"name": "Night Sweats"})
     assert added.status_code == 201
-    assert added.json()["key"] == "custom:brain-fog"
+    assert added.json()["key"] == "custom:night-sweats"
 
     assert len((await client.get("/api/symptom-catalog", headers=auth)).json()["custom"]) == 1
     assert (await client.delete(f"/api/symptom-catalog/{added.json()['id']}", headers=auth)).status_code == 204
