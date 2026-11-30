@@ -93,7 +93,7 @@ async def test_the_symptom_catalog_carries_the_defaults_and_custom_additions(cli
 
     catalog = await client.get("/api/symptom-catalog", headers=auth)
     defaults = {item["key"]: item for item in catalog.json()["defaults"]}
-    assert len(defaults) == 14
+    assert len(defaults) == 12
     assert catalog.json()["custom"] == []
     bowel = [sub["name"] for sub in defaults["abnormal_bowel"]["subtypes"]]
     assert "Diarrhea" in bowel and "Constipation" in bowel
@@ -101,7 +101,9 @@ async def test_the_symptom_catalog_carries_the_defaults_and_custom_additions(cli
     assert "Hives" in [sub["name"] for sub in defaults["skin_flare"]["subtypes"]]
     assert "Trouble Focusing" in [sub["name"] for sub in defaults["focus_behavior"]["subtypes"]]
     assert "congestion" not in defaults
-    assert defaults["fatigue"]["subtypes"] == []
+    assert defaults["bloating"]["subtypes"] == []
+    assert [sub["name"] for sub in defaults["fatigue_fog"]["subtypes"]] == ["Fatigue", "Brain Fog"]
+    assert "Dizziness" in [sub["name"] for sub in defaults["headache"]["subtypes"]]
 
     added = await client.post("/api/symptom-catalog", headers=auth, json={"name": "Night Sweats"})
     assert added.status_code == 201

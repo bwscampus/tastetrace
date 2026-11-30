@@ -105,7 +105,7 @@ struct QuickLogView: View {
 }
 
 /// One grid cell: emoji, name, body region, 1–5 intensity picker, checkmark when selected.
-/// A general symptom that is selected also offers its specifics as chips.
+/// A general symptom also has a dropdown of its specifics under the intensity picker.
 struct SymptomGridCard: View {
     let item: SymptomCatalogItem
     let intensity: Int?
@@ -114,7 +114,15 @@ struct SymptomGridCard: View {
     let onIntensity: (Int) -> Void
     var onSpecific: (SymptomCatalogItem) -> Void = { _ in }
 
+    @State private var showSpecifics = false
+
     private var selected: Bool { intensity != nil }
+
+    /// "Specifics" until some are picked, then the picked names.
+    private var specificsLabel: String {
+        let picked = item.subtypes.filter { pickedSpecifics.contains($0.key) }.map(\.name)
+        return picked.isEmpty ? "Specifics" : picked.joined(separator: ", ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -152,83 +160,56 @@ struct SymptomGridCard: View {
                     .accessibilityLabel("\(item.name) intensity \(level)")
                 }
             }
-            if selected && !item.subtypes.isEmpty {
-                Text("SPECIFICALLY (OPTIONAL):").font(TTFont.captionSemibold).tracking(0.6).foregroundStyle(TTColor.textSecondary)
-                FlowLayout(spacing: 6) {
-                    ForEach(item.subtypes) { subtype in
-                        SpecificChip(name: subtype.name, picked: pickedSpecifics.contains(subtype.key)) { onSpecific(subtype) }
+            if !item.subtypes.isEmpty {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { showSpecifics.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Text(specificsLabel)
+                            .font(TTFont.captionSemibold)
+                            .foregroundStyle(pickedSpecifics.isEmpty ? TTColor.navy : TTColor.primary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(TTColor.textSecondary)
+                            .rotationEffect(.degrees(showSpecifics ? 180 : 0))
                     }
+                    .padding(.horizontal, 10).frame(height: 34)
+                    .background(TTColor.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(TTColor.cardBorder, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.name) specifics")
+                .accessibilityValue(pickedSpecifics.isEmpty ? "None" : specificsLabel)
+
+                if showSpecifics {
+                    VStack(spacing: 0) {
+                        ForEach(item.subtypes) { subtype in
+                            let picked = pickedSpecifics.contains(subtype.key)
+                            Button { onSpecific(subtype) } label: {
+                                HStack(spacing: 8) {
+                                    Text(subtype.name).font(TTFont.caption).foregroundStyle(TTColor.navy).lineLimit(1).minimumScaleFactor(0.85)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: picked ? "checkmark.square.fill" : "square")
+                                        .font(.system(size: 16))
+                                        .foregroundStyle(picked ? TTColor.primary : TTColor.cardBorder)
+                                }
+                                .padding(.horizontal, 10).frame(minHeight: 32)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(picked ? .isSelected : [])
+                            if subtype.id != item.subtypes.last?.id { Divider().overlay(TTColor.cardBorder) }
+                        }
+                    }
+                    .background(TTColor.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(TTColor.cardBorder, lineWidth: 1))
                 }
             }
         }
         .padding(12)
         .background(TTColor.card, in: RoundedRectangle(cornerRadius: TTRadius.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: TTRadius.card, style: .continuous).stroke(selected ? TTColor.primary : TTColor.cardBorder, lineWidth: selected ? 2 : 1))
-    }
-}
-
-/// A compact pill for a specific; sized for the half-width grid card.
-private struct SpecificChip: View {
-    let name: String
-    let picked: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(name)
-                .font(TTFont.captionSemibold)
-                .lineLimit(1)
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .foregroundStyle(picked ? .white : TTColor.navy)
-                .background(picked ? TTColor.primary : TTColor.card, in: Capsule())
-                .overlay(Capsule().stroke(picked ? TTColor.primary : TTColor.cardBorder, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(picked ? .isSelected : [])
-    }
-}
-
-/// Lays children out left to right, wrapping onto new lines.
-private struct FlowLayout: Layout {
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        let width = rows.map(\.width).max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX
-            for index in row.indexes {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row { var indexes: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = [Row()]
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let needed = rows[rows.count - 1].indexes.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
-            if needed > width && !rows[rows.count - 1].indexes.isEmpty {
-                rows.append(Row())
-            }
-            var row = rows[rows.count - 1]
-            row.width = row.indexes.isEmpty ? size.width : row.width + spacing + size.width
-            row.height = max(row.height, size.height)
-            row.indexes.append(index)
-            rows[rows.count - 1] = row
-        }
-        return rows.filter { !$0.indexes.isEmpty }
     }
 }
 

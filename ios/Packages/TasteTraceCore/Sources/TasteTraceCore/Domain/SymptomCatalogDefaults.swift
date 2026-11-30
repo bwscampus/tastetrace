@@ -11,17 +11,10 @@ public enum SymptomCatalogDefaults {
             .init(key: "acid_reflux.sour_taste", name: "Sour Taste", emoji: "🍋", bodyRegion: "Upper Gastric"),
             .init(key: "acid_reflux.trouble_swallowing", name: "Trouble Swallowing", emoji: "😣", bodyRegion: "Upper Gastric"),
         ]),
-        .init(key: "bloating", name: "Bloating", emoji: "🎈", bodyRegion: "Abdomen", subtypes: [
-            .init(key: "bloating.gas", name: "Gas", emoji: "💨", bodyRegion: "Abdomen"),
-            .init(key: "bloating.belching", name: "Belching", emoji: "😮‍💨", bodyRegion: "Abdomen"),
-            .init(key: "bloating.distension", name: "Visible Distension", emoji: "🎈", bodyRegion: "Abdomen"),
-        ]),
+        .init(key: "bloating", name: "Bloating", emoji: "🎈", bodyRegion: "Abdomen"),
         .init(key: "abnormal_bowel", name: "Abnormal Bowel", emoji: "🚽", bodyRegion: "Lower GI Tract", subtypes: [
             .init(key: "abnormal_bowel.diarrhea", name: "Diarrhea", emoji: "💧", bodyRegion: "Lower GI Tract"),
             .init(key: "abnormal_bowel.constipation", name: "Constipation", emoji: "🧱", bodyRegion: "Lower GI Tract"),
-            .init(key: "abnormal_bowel.loose_stools", name: "Loose Stools", emoji: "🚽", bodyRegion: "Lower GI Tract"),
-            .init(key: "abnormal_bowel.urgency", name: "Urgency", emoji: "⏱️", bodyRegion: "Lower GI Tract"),
-            .init(key: "abnormal_bowel.mucus", name: "Mucus in Stool", emoji: "🫧", bodyRegion: "Lower GI Tract"),
         ]),
         .init(key: "nausea", name: "Nausea", emoji: "🤢", bodyRegion: "Stomach", subtypes: [
             .init(key: "nausea.vomiting", name: "Vomiting", emoji: "🤮", bodyRegion: "Stomach"),
@@ -45,6 +38,7 @@ public enum SymptomCatalogDefaults {
             .init(key: "headache.migraine", name: "Migraine", emoji: "🌩️", bodyRegion: "Neurological"),
             .init(key: "headache.tension", name: "Tension Headache", emoji: "🤕", bodyRegion: "Neurological"),
             .init(key: "headache.sinus", name: "Sinus Pressure", emoji: "👃", bodyRegion: "Neurological"),
+            .init(key: "headache.dizziness", name: "Dizziness", emoji: "😵‍💫", bodyRegion: "Neurological"),
         ]),
         .init(key: "mouth_throat", name: "Mouth & Throat", emoji: "👄", bodyRegion: "Oral", subtypes: [
             .init(key: "mouth_throat.itchy_mouth", name: "Itchy Mouth", emoji: "👄", bodyRegion: "Oral"),
@@ -62,9 +56,10 @@ public enum SymptomCatalogDefaults {
             .init(key: "focus_behavior.low_mood", name: "Low Mood", emoji: "😞", bodyRegion: "Behavioral"),
             .init(key: "focus_behavior.meltdowns", name: "Meltdowns", emoji: "😭", bodyRegion: "Behavioral"),
         ]),
-        .init(key: "fatigue", name: "Fatigue", emoji: "😴", bodyRegion: "Whole Body"),
-        .init(key: "brain_fog", name: "Brain Fog", emoji: "🌫️", bodyRegion: "Neurological"),
-        .init(key: "dizziness", name: "Dizziness", emoji: "😵‍💫", bodyRegion: "Neurological"),
+        .init(key: "fatigue_fog", name: "Fatigue & Brain Fog", emoji: "😴", bodyRegion: "Whole Body", subtypes: [
+            .init(key: "fatigue_fog.fatigue", name: "Fatigue", emoji: "😴", bodyRegion: "Whole Body"),
+            .init(key: "fatigue_fog.brain_fog", name: "Brain Fog", emoji: "🌫️", bodyRegion: "Whole Body"),
+        ]),
         .init(key: "joint_pain", name: "Joint Pain", emoji: "🦴", bodyRegion: "Musculoskeletal"),
         .init(key: "palpitations", name: "Heart Palpitations", emoji: "💓", bodyRegion: "Cardiovascular"),
     ]

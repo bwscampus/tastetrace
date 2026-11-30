@@ -38,19 +38,11 @@ SYMPTOM_CATALOG: tuple[CatalogEntry, ...] = (
         ("sour_taste", "Sour Taste", "🍋"),
         ("trouble_swallowing", "Trouble Swallowing", "😣"),
     ),
-    _entry(
-        "bloating", "Bloating", "🎈", "Abdomen",
-        ("gas", "Gas", "💨"),
-        ("belching", "Belching", "😮‍💨"),
-        ("distension", "Visible Distension", "🎈"),
-    ),
+    _entry("bloating", "Bloating", "🎈", "Abdomen"),
     _entry(
         "abnormal_bowel", "Abnormal Bowel", "🚽", "Lower GI Tract",
         ("diarrhea", "Diarrhea", "💧"),
         ("constipation", "Constipation", "🧱"),
-        ("loose_stools", "Loose Stools", "🚽"),
-        ("urgency", "Urgency", "⏱️"),
-        ("mucus", "Mucus in Stool", "🫧"),
     ),
     _entry(
         "nausea", "Nausea", "🤢", "Stomach",
@@ -78,6 +70,7 @@ SYMPTOM_CATALOG: tuple[CatalogEntry, ...] = (
         ("migraine", "Migraine", "🌩️"),
         ("tension", "Tension Headache", "🤕"),
         ("sinus", "Sinus Pressure", "👃"),
+        ("dizziness", "Dizziness", "😵‍💫"),
     ),
     _entry(
         "mouth_throat", "Mouth & Throat", "👄", "Oral",
@@ -97,9 +90,11 @@ SYMPTOM_CATALOG: tuple[CatalogEntry, ...] = (
         ("low_mood", "Low Mood", "😞"),
         ("meltdowns", "Meltdowns", "😭"),
     ),
-    _entry("fatigue", "Fatigue", "😴", "Whole Body"),
-    _entry("brain_fog", "Brain Fog", "🌫️", "Neurological"),
-    _entry("dizziness", "Dizziness", "😵‍💫", "Neurological"),
+    _entry(
+        "fatigue_fog", "Fatigue & Brain Fog", "😴", "Whole Body",
+        ("fatigue", "Fatigue", "😴"),
+        ("brain_fog", "Brain Fog", "🌫️"),
+    ),
     _entry("joint_pain", "Joint Pain", "🦴", "Musculoskeletal"),
     _entry("palpitations", "Heart Palpitations", "💓", "Cardiovascular"),
 )
