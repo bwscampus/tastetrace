@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 from sqlalchemy import select
 
 from app.deps import CurrentUser, Session, owned_or_404, resolve_timezone
-from app.domain.catalog import SYMPTOM_CATALOG, custom_symptom_key
+from app.domain.catalog import SYMPTOM_CATALOG, CatalogEntry, custom_symptom_key
 from app.models import CustomSymptom, Symptom
 from app.schemas import (
     CatalogItem,
@@ -21,6 +21,16 @@ from app.services.entries import present_symptom, symptom_values
 from app.services.rows import load_symptoms
 
 router = APIRouter(tags=["symptoms"])
+
+
+def _catalog_item(entry: CatalogEntry) -> CatalogItem:
+    return CatalogItem(
+        key=entry.key,
+        name=entry.name,
+        emoji=entry.emoji,
+        body_region=entry.body_region,
+        subtypes=[_catalog_item(sub) for sub in entry.subtypes],
+    )
 
 
 async def _custom_lookup(session, user) -> dict[str, tuple[str, str | None]]:
@@ -97,10 +107,7 @@ async def read_catalog(user: CurrentUser, session: Session) -> dict:
         select(CustomSymptom).where(CustomSymptom.user_id == user.id).order_by(CustomSymptom.name)
     )
     return {
-        "defaults": [
-            CatalogItem(key=e.key, name=e.name, emoji=e.emoji, body_region=e.body_region)
-            for e in SYMPTOM_CATALOG
-        ],
+        "defaults": [_catalog_item(e) for e in SYMPTOM_CATALOG],
         "custom": list(custom),
     }
 

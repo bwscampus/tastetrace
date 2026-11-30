@@ -258,6 +258,8 @@ class CatalogItem(CamelModel):
     name: str
     emoji: str
     body_region: str | None = None
+    # The specifics under a general symptom (Abnormal Bowel → Diarrhea, …).
+    subtypes: list["CatalogItem"] = []
 
 
 class CustomSymptomRead(CamelModel):
