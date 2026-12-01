@@ -64,11 +64,20 @@ final class QuickLogViewModel {
     func loadCatalog() async {
         if let fetched = try? await env.run({ try await env.api.symptomCatalog() }) {
             customItems = fetched.custom
-            // A custom symptom someone added before it became a default would
-            // otherwise show twice; logging by name keeps their history together.
-            let defaultNames = Set(fetched.defaults.flatMap { [$0] + $0.subtypes }.map { $0.name.lowercased() })
-            catalog = fetched.defaults + fetched.custom.map(\.catalogItem).filter { !defaultNames.contains($0.name.lowercased()) }
+            catalog = Self.gridCatalog(serverDefaults: fetched.defaults, custom: fetched.custom)
         }
+    }
+
+    /// The grid from what the server sent. A server that predates specifics
+    /// (no subtypes anywhere) is still running the old six-symptom list, so the
+    /// built-in list is used instead; the server logs whatever name it is sent.
+    nonisolated static func gridCatalog(serverDefaults: [SymptomCatalogItem], custom: [CustomSymptom]) -> [SymptomCatalogItem] {
+        let serverHasSpecifics = serverDefaults.contains { !$0.subtypes.isEmpty }
+        let defaults = serverHasSpecifics ? serverDefaults : SymptomCatalogDefaults.items
+        // A custom symptom someone added before it became a default would
+        // otherwise show twice; logging by name keeps their history together.
+        let defaultNames = Set(defaults.flatMap { [$0] + $0.subtypes }.map { $0.name.lowercased() })
+        return defaults + custom.map(\.catalogItem).filter { !defaultNames.contains($0.name.lowercased()) }
     }
 
     func toggle(_ item: SymptomCatalogItem) {

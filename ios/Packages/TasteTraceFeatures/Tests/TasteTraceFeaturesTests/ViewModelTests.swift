@@ -292,3 +292,24 @@ final class GreetingTests: XCTestCase {
         XCTAssertEqual(Formatting.greeting(at: at(8), name: "  ", math: math), "Good morning")
     }
 }
+
+final class QuickLogCatalogTests: XCTestCase {
+    private func custom(_ name: String, key: String) throws -> CustomSymptom {
+        try JSONCoding.decoder.decode(CustomSymptom.self, from: Data(#"{"id":1,"key":"\#(key)","name":"\#(name)","emoji":"🩺","bodyRegion":null}"#.utf8))
+    }
+
+    func testAServerWithoutSpecificsFallsBackToTheBuiltInList() throws {
+        let oldServer = [SymptomCatalogItem(key: "nausea", name: "Nausea", emoji: "🤢", bodyRegion: "Stomach")]
+        let grid = QuickLogViewModel.gridCatalog(serverDefaults: oldServer, custom: [try custom("Night Sweats", key: "custom:night-sweats")])
+        XCTAssertEqual(grid.count, SymptomCatalogDefaults.items.count + 1)
+        XCTAssertEqual(grid.first { $0.key == "nausea" }?.subtypes.map(\.name).contains("Vomiting"), true)
+        XCTAssertEqual(grid.last?.name, "Night Sweats")
+    }
+
+    func testAServerWithSpecificsIsUsedAsSent() throws {
+        let sub = SymptomCatalogItem(key: "nausea.vomiting", name: "Vomiting", emoji: "🤮", bodyRegion: "Stomach")
+        let server = [SymptomCatalogItem(key: "nausea", name: "Nausea", emoji: "🤢", bodyRegion: "Stomach", subtypes: [sub])]
+        let grid = QuickLogViewModel.gridCatalog(serverDefaults: server, custom: [try custom("vomiting", key: "custom:vomiting")])
+        XCTAssertEqual(grid.map(\.key), ["nausea"], "a custom symptom that matches a built-in specific is hidden")
+    }
+}
