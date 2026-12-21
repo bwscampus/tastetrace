@@ -290,3 +290,23 @@ async def test_symptom_occurrences_lists_each_symptom_with_the_meals_before(clie
     assert (await client.get("/api/symptoms/occurrences", params={"q": "reflux"})).status_code == 401
     other = await register_and_login(client, "someone@example.com")
     assert (await client.get("/api/symptoms/occurrences", headers=other, params={"q": "reflux"})).json()["total"] == 0
+
+
+async def test_a_known_allergy_keeps_its_label_when_tracked_again(client):
+    auth = await register_and_login(client, "allergy@example.com")
+
+    added = await client.post(
+        "/api/watchlist", headers=auth, json={"ingredient": "Peanut", "source": "allergy"}
+    )
+    assert added.status_code == 201
+    assert added.json()["source"] == "allergy"
+
+    await client.post("/api/watchlist", headers=auth, json={"ingredient": "peanut", "source": "suspect"})
+    listed = (await client.get("/api/watchlist", headers=auth)).json()
+    assert [(i["ingredient"], i["source"]) for i in listed] == [("peanut", "allergy")]
+
+
+async def test_an_unknown_watchlist_source_is_refused(client):
+    auth = await register_and_login(client, "source@example.com")
+    bad = await client.post("/api/watchlist", headers=auth, json={"ingredient": "egg", "source": "admin"})
+    assert bad.status_code == 422

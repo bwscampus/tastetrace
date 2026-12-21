@@ -19,7 +19,6 @@ struct HistoryView: View {
             FoodSearchField(text: $search, prompt: "Search foods or symptoms") { runSearch() }
             header
             WeekStrip(model: model) { date in Task { await model.select(date) } }
-            DayChips(model: model) { date in Task { await model.select(date) } }
             daySummary
             if model.isLoading { ProgressView().frame(maxWidth: .infinity).padding() }
             ForEach(model.day?.groupedTimeline ?? []) { item in
@@ -159,23 +158,6 @@ struct WeekStrip: View {
         case "symptom": return TTColor.warning
         case "meal": return TTColor.primary
         default: return TTColor.success
-        }
-    }
-}
-
-/// Horizontal chips for the selected day and the days before it.
-struct DayChips: View {
-    let model: HistoryViewModel
-    let onSelect: (Date) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(model.recentDays, id: \.self) { date in
-                    let selected = model.math.isSameDay(date, model.selectedDate)
-                    TTChip(Formatting.shortDay(date, math: model.math) + (selected ? " (Active)" : ""), selected: selected) { onSelect(date) }
-                }
-            }
         }
     }
 }

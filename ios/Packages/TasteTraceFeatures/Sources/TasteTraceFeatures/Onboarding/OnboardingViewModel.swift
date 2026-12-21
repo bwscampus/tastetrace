@@ -31,12 +31,13 @@ enum DataSharingChoice: String, CaseIterable, Identifiable {
 @MainActor
 final class OnboardingViewModel {
     enum Step: Int, CaseIterable {
-        case about, purpose, sharing, meals, triggers, disclaimer
+        case about, purpose, allergies, sharing, meals, triggers, disclaimer
 
         var title: String {
             switch self {
             case .about: return "About you"
             case .purpose: return "What brings you to TasteTrace?"
+            case .allergies: return "Any known food allergies?"
             case .sharing: return "How should your data be shared?"
             case .meals: return "When do you usually eat?"
             case .triggers: return "How sure before we flag a trigger?"
@@ -48,6 +49,7 @@ final class OnboardingViewModel {
             switch self {
             case .about: return "Confirm the name and email on your account."
             case .purpose: return "Pick as many as apply. We'll tailor your digests to what you're after."
+            case .allergies: return "We'll flag these whenever they show up in a meal you log. Skip this if you have none."
             case .sharing: return "You can change this anytime in your profile."
             case .meals: return "We'll nudge you to log each meal shortly after you eat."
             case .triggers: return "The minimum number of flares before a food can be called a trigger."
@@ -65,12 +67,19 @@ final class OnboardingViewModel {
     ]
     static let otherPurpose = "Something else"
 
+    /// Common allergens, worded so the watchlist's substring match catches them
+    /// in ingredient names ("peanut" matches "peanut butter").
+    static let allergyOptions = ["peanut", "tree nut", "milk", "egg", "wheat", "gluten", "soy", "fish", "shellfish", "sesame"]
+
     var step: Step = .about
     var firstName: String
     var lastName: String
     let email: String
     var purposes: Set<String> = []
     var customPurpose = ""
+    /// Known allergies, lowercased; saved to the ingredient watchlist on finish.
+    var allergies: [String] = []
+    var customAllergy = ""
     var sharing: DataSharingChoice?
     var breakfastTime: Date
     var lunchTime: Date
@@ -107,6 +116,18 @@ final class OnboardingViewModel {
     var isFirstStep: Bool { step == Step.allCases.first }
     var isLastStep: Bool { step == Step.allCases.last }
 
+    func toggleAllergy(_ option: String) {
+        if let index = allergies.firstIndex(of: option) { allergies.remove(at: index) } else { allergies.append(option) }
+    }
+
+    /// Adds the typed allergy, if any, to the list.
+    func addCustomAllergy() {
+        let name = customAllergy.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        customAllergy = ""
+        guard !name.isEmpty, !allergies.contains(name) else { return }
+        allergies.append(name)
+    }
+
     func togglePurpose(_ option: String) {
         if purposes.contains(option) { purposes.remove(option) } else { purposes.insert(option) }
     }
@@ -127,6 +148,7 @@ final class OnboardingViewModel {
         switch step {
         case .about: return !firstName.trimmingCharacters(in: .whitespaces).isEmpty
         case .purpose: return !resolvedPurpose.isEmpty
+        case .allergies: return true
         case .sharing: return sharing != nil
         case .meals: return mealTimesConfirmed || !mealRemindersEnabled
         case .triggers: return true
@@ -165,6 +187,7 @@ final class OnboardingViewModel {
     func next() async {
         guard canContinue else { return }
         error = nil
+        if step == .allergies { addCustomAllergy() }
         if let following = Step(rawValue: step.rawValue + 1) {
             step = following
         } else {
@@ -189,6 +212,14 @@ final class OnboardingViewModel {
             }
             // Asks for notification permission when reminders are on
             await env.reminders.sync(settings: settings, math: math)
+            // Allergies go on the ingredient watchlist, so the meal logger flags
+            // them. Adding is an upsert, so a retry after a failure is safe.
+            if !allergies.isEmpty {
+                for allergy in allergies {
+                    _ = try await env.run { try await env.api.addToWatchlist(allergy, source: "allergy") }
+                }
+                if let items = try? await env.run({ try await env.api.watchlist() }) { await env.watchlist.replace(items) }
+            }
             _ = try await env.run {
                 try await env.api.updateProfile(ProfilePatch(
                     firstName: firstName.trimmingCharacters(in: .whitespaces),

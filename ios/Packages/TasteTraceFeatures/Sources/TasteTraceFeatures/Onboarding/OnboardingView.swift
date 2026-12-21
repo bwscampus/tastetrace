@@ -31,6 +31,7 @@ struct OnboardingView: View {
             switch model.step {
             case .about: aboutStep
             case .purpose: purposeStep
+            case .allergies: allergiesStep
             case .sharing: sharingStep
             case .meals: mealsStep
             case .triggers: triggersStep
@@ -82,6 +83,34 @@ struct OnboardingView: View {
             if model.purposes.contains(OnboardingViewModel.otherPurpose) {
                 LabeledField("Tell us in a few words", text: $model.customPurpose)
             }
+        }
+    }
+
+    private var allergiesStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(OnboardingViewModel.allergyOptions, id: \.self) { option in
+                    OptionRow(title: option.capitalizedFirst, selected: model.allergies.contains(option), multiSelect: true) { model.toggleAllergy(option) }
+                }
+            }
+            // Typed allergies, shown as rows so they can be removed again.
+            ForEach(model.allergies.filter { !OnboardingViewModel.allergyOptions.contains($0) }, id: \.self) { custom in
+                OptionRow(title: custom.capitalizedFirst, selected: true, multiSelect: true) { model.toggleAllergy(custom) }
+            }
+            HStack(spacing: 10) {
+                TextField("Add another allergy…", text: $model.customAllergy)
+                    .font(TTFont.body).foregroundStyle(TTColor.inputText)
+                    .submitLabel(.done)
+                    .onSubmit { model.addCustomAllergy() }
+                Button("Add") { model.addCustomAllergy() }
+                    .font(TTFont.bodySemibold).foregroundStyle(TTColor.primary).buttonStyle(.plain)
+                    .disabled(model.customAllergy.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(14)
+            .background(TTColor.card, in: RoundedRectangle(cornerRadius: TTRadius.tile, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: TTRadius.tile, style: .continuous).stroke(TTColor.cardBorder, lineWidth: 1))
+            Text("You can change these later under Profile › Ingredient Watchlist.")
+                .font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
         }
     }
 

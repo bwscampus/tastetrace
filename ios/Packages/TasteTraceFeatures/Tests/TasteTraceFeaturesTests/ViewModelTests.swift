@@ -52,6 +52,39 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(schedule.count, 1 + 3 * (ReminderScheduler.checkInDays - 1))
     }
 
+    func testQuietHoursHandleWindowsThatCrossMidnight() {
+        let overnight = QuietHours(enabled: true, start: "22:00", end: "07:00")
+        XCTAssertTrue(overnight.contains(hour: 23, minute: 30))
+        XCTAssertTrue(overnight.contains(hour: 6, minute: 59))
+        XCTAssertFalse(overnight.contains(hour: 7, minute: 0))
+        XCTAssertFalse(overnight.contains(hour: 12, minute: 0))
+
+        let afternoon = QuietHours(enabled: true, start: "13:00", end: "14:00")
+        XCTAssertTrue(afternoon.contains(hour: 13, minute: 15))
+        XCTAssertFalse(afternoon.contains(hour: 14, minute: 0))
+
+        XCTAssertFalse(QuietHours(enabled: false, start: "00:00", end: "23:59").contains(hour: 12, minute: 0))
+    }
+
+    func testCheckInsInsideQuietHoursAreNotScheduled() {
+        let math = DateMath(timeZone: TimeZone(identifier: "UTC")!)
+        let now = math.calendar.date(from: DateComponents(year: 2026, month: 10, day: 13, hour: 6))!
+        // Lunch check-ins (13:15) fall in the window; breakfast and dinner don't
+        let quiet = QuietHours(enabled: true, start: "13:00", end: "14:00")
+        let schedule = ReminderScheduler.checkInSchedule(for: UserSettings(), from: now, math: math, quietHours: quiet)
+        XCTAssertFalse(schedule.contains { $0.slot == "lunch" })
+        XCTAssertEqual(schedule.count, 2 * ReminderScheduler.checkInDays)
+    }
+
+    func testQuietHoursRoundTripThroughDefaults() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "quiet-hours-test"))
+        defaults.removePersistentDomain(forName: "quiet-hours-test")
+        XCTAssertEqual(QuietHours.load(from: defaults), .off)
+        let saved = QuietHours(enabled: true, start: "21:30", end: "06:45")
+        saved.save(to: defaults)
+        XCTAssertEqual(QuietHours.load(from: defaults), saved)
+    }
+
     func testSettingsSavedBeforeMealTimesStillDecode() throws {
         let json = #"{"timezone":"UTC","correlationWindowHours":24,"minTriggerCount":2,"minConfidence":50,"streakMealsPerDay":2,"nudgeTime":"20:30","nudgesEnabled":true,"mealCheckInsEnabled":false}"#
         let settings = try JSONCoding.decoder.decode(UserSettings.self, from: Data(json.utf8))
@@ -277,6 +310,33 @@ final class OnboardingDisclaimerTests: XCTestCase {
         // Even if the flag were somehow set, there is no text to agree to.
         model.disclaimerAgreed = true
         XCTAssertFalse(model.canContinue, "no bundled copy on purpose; the step cannot be skipped")
+    }
+}
+
+final class OnboardingAllergyTests: XCTestCase {
+    @MainActor
+    func testAllergiesAreOptionalAndTypedOnesAreAddedOnce() async {
+        let session = AuthSession.make(baseURL: URL(string: "https://api.example")!, tokenStore: InMemoryTokenStore(),
+                                       transport: StubTransport(status: 200, body: "{}"))
+        let model = OnboardingViewModel(env: AppEnvironment(session: session))
+        model.step = .allergies
+        XCTAssertTrue(model.canContinue, "no allergies is a valid answer")
+
+        model.toggleAllergy("peanut")
+        model.customAllergy = "  Kiwi "
+        model.addCustomAllergy()
+        model.customAllergy = "kiwi"
+        model.addCustomAllergy()
+        XCTAssertEqual(model.allergies, ["peanut", "kiwi"])
+
+        model.toggleAllergy("peanut")
+        XCTAssertEqual(model.allergies, ["kiwi"])
+
+        // Text typed but not yet added is kept when moving on
+        model.customAllergy = "Mango"
+        await model.next()
+        XCTAssertEqual(model.allergies, ["kiwi", "mango"])
+        XCTAssertEqual(model.step, .sharing)
     }
 }
 
