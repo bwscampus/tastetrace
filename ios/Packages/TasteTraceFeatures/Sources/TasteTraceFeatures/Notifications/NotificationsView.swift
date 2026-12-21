@@ -39,6 +39,8 @@ struct NotificationsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack { Text("Post-dinner nudge").font(TTFont.bodySemibold).foregroundStyle(TTColor.navy); Spacer(); Text(settings.nudgesEnabled ? Formatting.clock(settings.nudgeTime) : "Off").font(TTFont.bodySemibold).foregroundStyle(TTColor.primary) }
                         HStack { Text("Meal check-ins").font(TTFont.bodySemibold).foregroundStyle(TTColor.navy); Spacer(); Text(settings.mealCheckInsEnabled ? ReminderScheduler.checkInSummary(for: settings) : "Off").font(TTFont.bodySemibold).foregroundStyle(TTColor.primary) }
+                        let quiet = QuietHours.load()
+                        HStack { Text("Quiet hours").font(TTFont.bodySemibold).foregroundStyle(TTColor.navy); Spacer(); Text(quiet.enabled ? "\(Formatting.clock(quiet.start)) – \(Formatting.clock(quiet.end))" : "Off").font(TTFont.bodySemibold).foregroundStyle(TTColor.primary) }
                     }
                 }
                 Button("Change reminders") { router.sheet = .profile }.font(TTFont.bodySemibold).foregroundStyle(TTColor.primary).frame(maxWidth: .infinity)

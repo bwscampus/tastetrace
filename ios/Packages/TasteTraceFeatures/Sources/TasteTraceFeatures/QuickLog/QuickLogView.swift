@@ -52,7 +52,7 @@ struct QuickLogView: View {
                 ForEach(model.gridItems) { item in
                     SymptomGridCard(item: item, intensity: model.selections[item.key],
                                     pickedSpecifics: model.specifics[item.key] ?? [],
-                                    onToggle: { model.toggle(item) },
+                                    onToggle: { withAnimation(.easeInOut(duration: 0.2)) { model.toggle(item) } },
                                     onIntensity: { model.setIntensity($0, for: item) },
                                     onSpecific: { model.toggleSpecific($0, of: item) })
                 }
@@ -104,8 +104,10 @@ struct QuickLogView: View {
     }
 }
 
-/// One grid cell: emoji, name, body region, 1–5 intensity picker, checkmark when selected.
-/// A general symptom also has a dropdown of its specifics under the intensity picker.
+/// One grid cell. Unselected it is just the tile: emoji, name and body region.
+/// Tapping it selects the symptom and opens the 1–5 intensity picker and, for a
+/// general symptom, the dropdown of its specifics. Names wrap rather than
+/// truncate, so the whole word is always readable.
 struct SymptomGridCard: View {
     let item: SymptomCatalogItem
     let intensity: Int?
@@ -127,19 +129,40 @@ struct SymptomGridCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: onToggle) {
-                HStack(alignment: .top, spacing: 8) {
-                    Text(item.emoji).font(.system(size: 26))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).font(TTFont.cardTitle).foregroundStyle(TTColor.navy).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(item.bodyRegion ?? "Custom").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                // Emoji and checkmark sit above the name so the name gets the
+                // card's full width and long words don't break or get cut off.
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top) {
+                        Text(item.emoji).font(.system(size: 26))
+                        Spacer(minLength: 0)
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 20))
+                            .foregroundStyle(selected ? TTColor.primary : TTColor.cardBorder)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 20))
-                        .foregroundStyle(selected ? TTColor.primary : TTColor.cardBorder)
+                    Text(item.name).font(TTFont.cardTitle).foregroundStyle(TTColor.navy)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(item.bodyRegion ?? "Custom").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            if selected { details }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(TTColor.card, in: RoundedRectangle(cornerRadius: TTRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: TTRadius.card, style: .continuous).stroke(selected ? TTColor.primary : TTColor.cardBorder, lineWidth: selected ? 2 : 1))
+        .onChange(of: selected) { _, isSelected in if !isSelected { showSpecifics = false } }
+    }
+
+    /// Intensity and specifics, shown once the symptom is tapped.
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 10) {
             Divider().overlay(TTColor.cardBorder)
             HStack {
                 Text("INTENSITY:").font(TTFont.captionSemibold).tracking(0.6).foregroundStyle(TTColor.textSecondary)
@@ -166,14 +189,15 @@ struct SymptomGridCard: View {
                         Text(specificsLabel)
                             .font(TTFont.captionSemibold)
                             .foregroundStyle(pickedSpecifics.isEmpty ? TTColor.navy : TTColor.primary)
-                            .lineLimit(1)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.down")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(TTColor.textSecondary)
                             .rotationEffect(.degrees(showSpecifics ? 180 : 0))
                     }
-                    .padding(.horizontal, 10).frame(height: 34)
+                    .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 34)
                     .background(TTColor.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(TTColor.cardBorder, lineWidth: 1))
                     .contentShape(Rectangle())
@@ -188,13 +212,15 @@ struct SymptomGridCard: View {
                             let picked = pickedSpecifics.contains(subtype.key)
                             Button { onSpecific(subtype) } label: {
                                 HStack(spacing: 8) {
-                                    Text(subtype.name).font(TTFont.caption).foregroundStyle(TTColor.navy).lineLimit(1).minimumScaleFactor(0.85)
+                                    Text(subtype.name).font(TTFont.caption).foregroundStyle(TTColor.navy)
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
                                     Image(systemName: picked ? "checkmark.square.fill" : "square")
                                         .font(.system(size: 16))
                                         .foregroundStyle(picked ? TTColor.primary : TTColor.cardBorder)
                                 }
-                                .padding(.horizontal, 10).frame(minHeight: 32)
+                                .padding(.horizontal, 10).padding(.vertical, 6).frame(minHeight: 32)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -207,9 +233,7 @@ struct SymptomGridCard: View {
                 }
             }
         }
-        .padding(12)
-        .background(TTColor.card, in: RoundedRectangle(cornerRadius: TTRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: TTRadius.card, style: .continuous).stroke(selected ? TTColor.primary : TTColor.cardBorder, lineWidth: selected ? 2 : 1))
+        .transition(.opacity)
     }
 }
 

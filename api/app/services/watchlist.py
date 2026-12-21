@@ -27,6 +27,9 @@ async def add_watchlist_item(
         )
     )
     row = existing or WatchlistItem(user_id=user_id, ingredient=name)
-    row.source = source
+    # A known allergy stays labelled as one: tracking it again as a digest
+    # suspect must not hide that the person told us they react to it.
+    if row.source != "allergy":
+        row.source = source
     session.add(row)
     return row

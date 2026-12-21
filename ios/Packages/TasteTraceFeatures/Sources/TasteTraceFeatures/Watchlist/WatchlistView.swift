@@ -56,7 +56,7 @@ struct WatchlistView: View {
                         Image(systemName: "eye.fill").foregroundStyle(TTColor.warning).frame(width: 40, height: 40).background(TTColor.warningTint, in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.ingredient.capitalizedFirst).font(TTFont.bodySemibold).foregroundStyle(TTColor.navy)
-                            Text("Added from \(item.source)\(item.confidenceMax.map { $0 > 0 ? " • up to \($0)% confidence" : "" } ?? "")").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                            Text("\(item.source == "allergy" ? "Known allergy" : "Added from \(item.source)")\(item.confidenceMax.map { $0 > 0 ? " • up to \($0)% confidence" : "" } ?? "")").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
                         }
                         Spacer()
                         Button { Task { await model.remove(item) } } label: { Image(systemName: "trash").foregroundStyle(TTColor.danger) }

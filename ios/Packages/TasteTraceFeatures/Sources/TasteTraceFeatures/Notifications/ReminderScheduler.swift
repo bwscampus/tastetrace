@@ -35,10 +35,10 @@ public final class ReminderScheduler: @unchecked Sendable {
     }
 
     /// Re-creates the pending reminders from settings. `loggedToday` holds the
-    /// slots ("lunch") already logged today, whose check-in is skipped.
-    /// Returns false when permission is denied.
+    /// slots ("lunch") already logged today, whose check-in is skipped. Nothing
+    /// is scheduled inside `quietHours`. Returns false when permission is denied.
     @discardableResult
-    public func sync(settings: UserSettings, math: DateMath, loggedToday: Set<String> = []) async -> Bool {
+    public func sync(settings: UserSettings, math: DateMath, loggedToday: Set<String> = [], quietHours: QuietHours = .load()) async -> Bool {
         guard let center else { return false }
         let scheduled = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.checkInPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: [Self.nudgeId] + Self.legacyCheckInIds + scheduled)
@@ -47,7 +47,7 @@ public final class ReminderScheduler: @unchecked Sendable {
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         guard granted else { return false }
 
-        if settings.nudgesEnabled, let (hour, minute) = Self.parse(settings.nudgeTime) {
+        if settings.nudgesEnabled, let (hour, minute) = Self.parse(settings.nudgeTime), !quietHours.contains(hour: hour, minute: minute) {
             let content = UNMutableNotificationContent()
             content.title = "Evening check-in"
             content.body = "Anything from today still unlogged? A quick entry keeps your ledger complete."
@@ -56,7 +56,7 @@ public final class ReminderScheduler: @unchecked Sendable {
         }
 
         if settings.mealCheckInsEnabled {
-            for checkIn in Self.checkInSchedule(for: settings, from: Date(), math: math, loggedToday: loggedToday) {
+            for checkIn in Self.checkInSchedule(for: settings, from: Date(), math: math, loggedToday: loggedToday, quietHours: quietHours) {
                 let content = UNMutableNotificationContent()
                 content.title = "Log your \(checkIn.slot)?"
                 content.body = "Tap to record what you ate and keep your coverage streak alive."
@@ -71,9 +71,9 @@ public final class ReminderScheduler: @unchecked Sendable {
     }
 
     /// The check-ins to schedule from `now`: one per slot for each of the next
-    /// `checkInDays` days, leaving out any already past and today's for slots
-    /// in `loggedToday`.
-    static func checkInSchedule(for settings: UserSettings, from now: Date, math: DateMath, loggedToday: Set<String> = []) -> [(id: String, fireAt: Date, slot: String)] {
+    /// `checkInDays` days, leaving out any already past, any inside
+    /// `quietHours`, and today's for slots in `loggedToday`.
+    static func checkInSchedule(for settings: UserSettings, from now: Date, math: DateMath, loggedToday: Set<String> = [], quietHours: QuietHours = .off) -> [(id: String, fireAt: Date, slot: String)] {
         let mealTimes = [settings.breakfastTime, settings.lunchTime, settings.dinnerTime]
         let fallbacks = [(9, 0), (13, 0), (19, 0)]
         let today = math.startOfDay(now)
@@ -86,6 +86,8 @@ public final class ReminderScheduler: @unchecked Sendable {
                 guard let meal = math.calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) else { continue }
                 let fireAt = meal.addingTimeInterval(TimeInterval(checkInDelayMinutes * 60))
                 if fireAt <= now { continue }
+                let fire = math.calendar.dateComponents([.hour, .minute], from: fireAt)
+                if quietHours.contains(hour: fire.hour ?? 0, minute: fire.minute ?? 0) { continue }
                 schedule.append((id: checkInId(slot: slot, day: math.dayString(day)), fireAt: fireAt, slot: slot))
             }
         }

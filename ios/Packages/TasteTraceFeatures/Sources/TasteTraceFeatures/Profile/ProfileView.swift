@@ -175,10 +175,20 @@ struct ProfileView: View {
                                     subtitle: "\(model.settings?.correlationWindowHours ?? UserSettings.defaultCorrelationWindowHours)h correlation window & trigger counts")
                         }
                         NavigationLink { RemindersView(model: model) } label: {
-                            prefRow(icon: "bell", tint: TTColor.warning, title: "Logging Nudges & Reminders", subtitle: "Meal times, check-ins and the evening nudge")
+                            prefRow(icon: "bell", tint: TTColor.warning, title: "Logging Nudges & Reminders", subtitle: "Meal times, check-ins, the evening nudge and quiet hours")
                         }
                         NavigationLink { WatchlistView(env: env) } label: {
-                            prefRow(icon: "eye", tint: TTColor.success, title: "Ingredient Watchlist", subtitle: "Ingredients flagged while logging meals")
+                            prefRow(icon: "eye", tint: TTColor.success, title: "Ingredient Watchlist", subtitle: "Known allergies and ingredients flagged while logging meals")
+                        }
+                    }
+                }
+
+                TTCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("About & Legal").font(TTFont.cardTitle).foregroundStyle(TTColor.navy)
+                        NavigationLink { DisclaimerView(profile: profile) } label: {
+                            prefRow(icon: "doc.text", tint: TTColor.navy, title: "Medical Disclaimer",
+                                    subtitle: profile.disclaimerVersion.map { "You agreed to version \($0)" } ?? "Read what TasteTrace is and isn't")
                         }
                     }
                 }
@@ -358,6 +368,9 @@ struct RemindersView: View {
     @State private var lunchTime = Date()
     @State private var dinnerTime = Date()
     @State private var permissionDenied = false
+    @State private var quietEnabled = false
+    @State private var quietStart = Date()
+    @State private var quietEnd = Date()
 
     var body: some View {
         TTScreen {
@@ -376,11 +389,23 @@ struct RemindersView: View {
                     }
                 }
             }
+            TTCard {
+                VStack(alignment: .leading, spacing: 14) {
+                    Toggle("Quiet hours", isOn: $quietEnabled).font(TTFont.bodySemibold).foregroundStyle(TTColor.navy)
+                    DatePicker("From", selection: $quietStart, displayedComponents: .hourAndMinute).font(TTFont.body).disabled(!quietEnabled)
+                    DatePicker("Until", selection: $quietEnd, displayedComponents: .hourAndMinute).font(TTFont.body).disabled(!quietEnabled)
+                    Text("No nudges or check-ins arrive between these times. A window can run past midnight, like 10:00 PM until 7:00 AM. Saved on this device.")
+                        .font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                }
+            }
         } bottom: {
             PinnedBottomBar {
                 PrimaryButton("Save Reminders") {
                     Task {
                         let math = env.dateMath
+                        QuietHours(enabled: quietEnabled,
+                                   start: ReminderScheduler.hhmm(from: quietStart, math: math),
+                                   end: ReminderScheduler.hhmm(from: quietEnd, math: math)).save()
                         await model.updateSettings(SettingsPatch(
                             nudgeTime: ReminderScheduler.hhmm(from: nudgeTime, math: math), nudgesEnabled: nudgesEnabled, mealCheckInsEnabled: checkIns,
                             breakfastTime: ReminderScheduler.hhmm(from: breakfastTime, math: math),
@@ -397,6 +422,10 @@ struct RemindersView: View {
         }
         .navigationTitle("Nudges & Reminders")
         .onAppear {
+            let quiet = QuietHours.load()
+            quietEnabled = quiet.enabled
+            quietStart = ReminderScheduler.date(fromHHMM: quiet.start, math: env.dateMath)
+            quietEnd = ReminderScheduler.date(fromHHMM: quiet.end, math: env.dateMath)
             if let s = model.settings {
                 nudgesEnabled = s.nudgesEnabled; checkIns = s.mealCheckInsEnabled
                 nudgeTime = ReminderScheduler.date(fromHHMM: s.nudgeTime, math: env.dateMath)
@@ -405,5 +434,60 @@ struct RemindersView: View {
                 dinnerTime = ReminderScheduler.date(fromHHMM: s.dinnerTime, math: env.dateMath)
             }
         }
+    }
+}
+
+/// The medical disclaimer agreed to during onboarding, readable again at any time.
+/// Fetched from the server like onboarding does, so it is always the current wording.
+struct DisclaimerView: View {
+    @Environment(AppEnvironment.self) private var env
+    let profile: Profile
+    @State private var disclaimer: Disclaimer?
+    @State private var loadFailed = false
+
+    var body: some View {
+        TTScreen {
+            TTCard {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let disclaimer {
+                        Text(disclaimer.text)
+                            .font(TTFont.body)
+                            .foregroundStyle(TTColor.inputText)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Divider()
+                        Text("Version \(disclaimer.version)").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                        if let accepted = profile.disclaimerVersion {
+                            Text(acceptanceLine(version: accepted, current: disclaimer.version))
+                                .font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                        }
+                    } else if loadFailed {
+                        Text("We couldn't load the disclaimer.").font(TTFont.bodySemibold).foregroundStyle(TTColor.navy)
+                        Text("Check your connection and try again.").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                        SecondaryButton("Try again") { Task { await load() } }
+                    } else {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Loading…").font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Medical Disclaimer")
+        .task { await load() }
+    }
+
+    @MainActor private func load() async {
+        loadFailed = false
+        do { disclaimer = try await env.run { try await env.api.disclaimer() } } catch { loadFailed = true }
+    }
+
+    private func acceptanceLine(version: String, current: String) -> String {
+        var line = "You agreed to version \(version)"
+        if let at = profile.disclaimerAcceptedAt {
+            line += " on " + Formatting.longDay(at, math: env.dateMath)
+        }
+        if version != current { line += ". The wording has been updated since." }
+        return line + (version == current ? "." : "")
     }
 }

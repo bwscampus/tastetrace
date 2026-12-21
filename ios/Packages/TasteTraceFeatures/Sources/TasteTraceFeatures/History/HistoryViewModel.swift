@@ -25,7 +25,6 @@ final class HistoryViewModel {
     var week: [Date] { math.week(containing: selectedDate) }
 
     /// Recent days for the horizontal chip row: selected day and the 6 before it.
-    var recentDays: [Date] { (0..<7).map { math.addingDays(-$0, to: selectedDate) } }
 
     func marker(for date: Date) -> DayMarker? { markers[math.dayString(date)] }
 
