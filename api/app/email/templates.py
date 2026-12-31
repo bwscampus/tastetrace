@@ -129,10 +129,10 @@ def check_in_email() -> tuple[str, str]:
       <ul style="padding-left:20px">
         <li style="{STYLE_ITEM}"><strong>Check Trigger Insights.</strong> Does
           any food keep showing up before you feel bad?</li>
-        <li style="{STYLE_ITEM}"><strong>Look at your weekly trends.</strong>
-          Were some days better than others? An orange dot under a day means
-          you logged symptoms, and a blue dot means you had none. What was
-          different about your blue dot days?</li>
+        <li style="{STYLE_ITEM}"><strong>Look at your weekly trends and
+          History.</strong> Were some days better than others? In History, an
+          orange dot under a day means you logged symptoms, and a blue dot
+          means you had none. What was different about your blue dot days?</li>
         <li style="{STYLE_ITEM}"><strong>Share what you find.</strong> Save
           your log as a PDF and bring it to your doctor or dietitian.</li>
       </ul>
