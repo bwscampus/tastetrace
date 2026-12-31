@@ -280,3 +280,45 @@ final class ServerErrorMessageTests: XCTestCase {
         XCTAssertEqual(error?.message, "Request failed (422).")
     }
 }
+
+final class BarcodeTests: XCTestCase {
+    var transport: MockTransport!
+    var client: APIClient!
+
+    override func setUp() {
+        transport = MockTransport()
+        client = APIClient(baseURL: URL(string: "https://api.example")!, transport: transport, tokenProvider: StaticTokenProvider("tt_test"))
+    }
+
+    func testSendsTheNumberInTheBodyAndDecodesTheProduct() async throws {
+        transport.stub("POST", "/api/foods/barcode", json: #"""
+        {"found":true,"name":"Cheetos Crunchy",
+         "ingredients":[{"name":"corn meal","cookMethod":null},{"name":"whey","cookMethod":null}],
+         "containsGluten":false,"containsDairy":true,"containsGrains":true,
+         "containsSugar":false,"containsNuts":false,"source":"open_food_facts","message":null}
+        """#)
+
+        let product = try await client.lookUpBarcode("0028400589864")
+
+        XCTAssertEqual(product.name, "Cheetos Crunchy")
+        XCTAssertEqual(product.ingredients, [IngredientDetail(name: "corn meal"), IngredientDetail(name: "whey")])
+        XCTAssertTrue(product.containsDairy)
+        XCTAssertEqual(product.sourceName, "Open Food Facts")
+        let request = transport.requests[0]
+        XCTAssertEqual(request.url?.path, "/api/foods/barcode", "the number stays out of the URL, and so out of logs")
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
+        XCTAssertEqual(body?["barcode"] as? String, "0028400589864")
+    }
+
+    func testAMissIsAMessageRatherThanAnError() async throws {
+        transport.stub("POST", "/api/foods/barcode", json: #"""
+        {"found":false,"name":"","ingredients":[],"containsGluten":false,"containsDairy":false,
+         "containsGrains":false,"containsSugar":false,"containsNuts":false,"source":null,
+         "message":"We couldn't find that barcode. Type the food in instead."}
+        """#)
+        let product = try await client.lookUpBarcode("0000000000017")
+        XCTAssertFalse(product.found)
+        XCTAssertNil(product.sourceName)
+        XCTAssertNotNil(product.message)
+    }
+}

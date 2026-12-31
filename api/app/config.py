@@ -115,6 +115,13 @@ class Settings(BaseSettings):
     # generous; it exists to bound what we are willing to decode.
     MAX_PHOTO_BYTES: int = 4 * 1024 * 1024
 
+    # Barcode lookup. Open Food Facts needs no key; USDA's free one
+    # (https://fdc.nal.usda.gov/api-key-signup) adds a second place to look.
+    USDA_API_KEY: str | None = None
+    # Open Food Facts asks every app to say who it is.
+    FOOD_LOOKUP_USER_AGENT: str = "TasteTrace/1.0 (https://tastetrace.app)"
+    BARCODE_TIMEOUT_SECONDS: float = 6.0
+
     # The landing page is a different origin, so the waitlist endpoint answers
     # CORS for itself. Deliberately NOT ALLOWED_ORIGINS: that installs the shared
     # CORS middleware with credentials across every route, auth included, for the
@@ -137,6 +144,8 @@ class Settings(BaseSettings):
     # Per IP, in middleware, so a flood never reaches the body decode.
     RATE_LIMIT_MEAL_PHOTO: str = "20/hour"
     RATE_LIMIT_WAITLIST: str = "20/hour"
+    # Open Food Facts allows this server about 100 lookups a minute in total.
+    RATE_LIMIT_BARCODE: str = "20/minute"
 
     # Extra CSP sources a project needs on top of the strict 'self' baseline.
     CSP_ALLOW_INLINE_STYLES: bool = False

@@ -95,6 +95,7 @@ def register_project_routes(app: FastAPI) -> None:
     from app.routers import (
         ai,
         analytics,
+        barcode,
         dishes,
         entries,
         export,
@@ -107,7 +108,7 @@ def register_project_routes(app: FastAPI) -> None:
     from app.routers.errors import install_error_shapes
 
     install_error_shapes(app)
-    for module in (profile, meals, dishes, symptoms, entries, analytics, watchlist, ai, export, waitlist):
+    for module in (profile, meals, dishes, symptoms, entries, analytics, watchlist, ai, barcode, export, waitlist):
         app.include_router(module.router, prefix="/api")
 
 

@@ -122,6 +122,14 @@ cd ../ios/Packages/TasteTraceAPI && swift run apismoke https://<host>
 
 Then point `ios/Config/Debug.xcconfig` at the host and rebuild.
 
+### Barcode lookup
+
+`POST /api/foods/barcode` finds a packaged food's name and ingredients
+(`app/barcode/`). It asks Open Food Facts, which needs no key, then USDA's
+Branded Foods if `USDA_API_KEY` is set (free:
+<https://fdc.nal.usda.gov/api-key-signup>). `OPENAI_API_KEY` is not involved.
+Only the barcode number is sent, and it is kept out of the logs.
+
 ### Welcome and two-week emails
 
 - `WELCOME_EMAIL_ENABLED=true`: each new account gets one email at signup.

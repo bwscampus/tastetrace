@@ -42,7 +42,11 @@ struct MealItem: Identifiable, Equatable {
     /// The ingredients started out as the ones its name mentions ("Chicken salad" → chicken).
     var ingredientsFromName = false
 
-    enum Origin: Equatable { case typed, tile, photo }
+    /// The database a scanned food came from, and anything to know about the result.
+    var barcodeSource: String?
+    var barcodeNote: String?
+
+    enum Origin: Equatable { case typed, tile, photo, barcode }
 
     init(name: String, emoji: String = "🍽️", ingredients: [IngredientDetail] = []) {
         self.name = name
@@ -64,6 +68,15 @@ struct MealItem: Identifiable, Equatable {
         self.init(name: recognition.name, emoji: emoji, ingredients: recognition.ingredients)
         origin = .photo
         photoConfidence = recognition.confidence
+    }
+
+    /// A packaged food found by its barcode. Also a draft: these databases are
+    /// typed in by people, and recipes change.
+    init(product: BarcodeProduct, name: String, emoji: String) {
+        self.init(name: name, emoji: emoji, ingredients: product.ingredients)
+        origin = .barcode
+        barcodeSource = product.sourceName
+        barcodeNote = product.message
     }
 
     var isFromTile: Bool { dishId != nil }
@@ -118,6 +131,22 @@ final class LogMealViewModel {
     var isAnalyzingPhoto: Bool { photoState == .analyzing }
     var photoError: String? {
         if case let .failed(message) = photoState { return message }
+        return nil
+    }
+
+    // Looking up a barcode. Like a photo, it never blocks typing.
+    enum BarcodeState: Equatable {
+        case idle
+        case lookingUp
+        case failed(String)
+    }
+
+    var barcodeState: BarcodeState = .idle
+    var showBarcodeSheet = false
+
+    var isLookingUpBarcode: Bool { barcodeState == .lookingUp }
+    var barcodeError: String? {
+        if case let .failed(message) = barcodeState { return message }
         return nil
     }
 
@@ -240,7 +269,9 @@ final class LogMealViewModel {
         if let guessed = read.mealCategory, !mealTypeChosenByHand {
             mealType = guessed
         }
-        flags.formUnion(Self.sensitivityFlags(from: read))
+        flags.formUnion(Self.sensitivityFlags(
+            gluten: read.containsGluten, dairy: read.containsDairy, grains: read.containsGrains,
+            sugar: read.containsSugar, nuts: read.containsNuts))
 
         photoState = .idle
         showPhotoSheet = false
@@ -248,18 +279,68 @@ final class LogMealViewModel {
     }
 
     /// The five dietary booleans as the flags this screen carries.
-    static func sensitivityFlags(from read: MealPhotoRecognition) -> Set<SensitivityFlag> {
+    static func sensitivityFlags(
+        gluten: Bool, dairy: Bool, grains: Bool, sugar: Bool, nuts: Bool
+    ) -> Set<SensitivityFlag> {
         var found: Set<SensitivityFlag> = []
-        if read.containsGluten { found.insert(.gluten) }
-        if read.containsDairy { found.insert(.dairy) }
-        if read.containsGrains { found.insert(.grain) }
-        if read.containsSugar { found.insert(.sugar) }
-        if read.containsNuts { found.insert(.nuts) }
+        if gluten { found.insert(.gluten) }
+        if dairy { found.insert(.dairy) }
+        if grains { found.insert(.grain) }
+        if sugar { found.insert(.sugar) }
+        if nuts { found.insert(.nuts) }
         return found
     }
 
     func dismissPhotoError() {
         photoState = .idle
+    }
+
+    // MARK: - Scanning a barcode
+
+    func openBarcodeSheet() {
+        barcodeState = .idle
+        showBarcodeSheet = true
+    }
+
+    /// Looks a scanned or typed number up. The camera reports the same code many
+    /// times a second, so anything that arrives mid-lookup is ignored.
+    func lookUp(barcode: String) async {
+        guard !isLookingUpBarcode else { return }
+        barcodeState = .lookingUp
+        do {
+            let product = try await env.run { try await env.api.lookUpBarcode(barcode) }
+            // Cancelled while waiting: don't add a food they walked away from.
+            guard showBarcodeSheet else { barcodeState = .idle; return }
+            apply(product)
+        } catch let apiError as APIError {
+            barcodeState = .failed(apiError.message)
+        } catch {
+            barcodeState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Turns a product into a food to check. As with a photo, nothing is logged
+    /// until the person has seen the ingredients.
+    func apply(_ product: BarcodeProduct) {
+        // A name they typed first is what they call it; the package only fills a gap.
+        let typed = newFoodName.trimmingCharacters(in: .whitespaces)
+        let name = typed.isEmpty ? product.name.trimmingCharacters(in: .whitespaces) : typed
+        guard product.found else {
+            barcodeState = .failed(product.message ?? "We couldn't find that barcode. Type the food in instead.")
+            return
+        }
+
+        let emoji = Self.stampOptions[newFoods.count % Self.stampOptions.count]
+        // The editor asks for a name if the package had none.
+        items.append(MealItem(product: product, name: name, emoji: emoji))
+        newFoodName = ""
+        flags.formUnion(Self.sensitivityFlags(
+            gluten: product.containsGluten, dairy: product.containsDairy, grains: product.containsGrains,
+            sugar: product.containsSugar, nuts: product.containsNuts))
+
+        barcodeState = .idle
+        showBarcodeSheet = false
+        path = [.verify]
     }
 
     func goToIngredients() {

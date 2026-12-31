@@ -125,6 +125,14 @@ Deleting `app/` and its Railway service closed these rather than deferring them.
 
 Out of scope for round 1 (still open above): email verification, Drizzle migrations instead of `db:push`, a staging environment (Debug builds still hit the production API), field-level encryption, duplicate health data across the two databases, RLS, the Tailwind 4 upgrade, and the design-system unification.
 
+## Barcode lookup
+
+| Rule | Sev | Where | Note |
+|---|---|---|---|
+| API-7 | — | `api/app/barcode/lookup.py` | The number is reduced to validated digits before it goes into a URL, hosts are fixed and redirects are not followed, so a caller cannot steer the request. Outside text is length-capped and returned as plain JSON. |
+| API-8 / PRIV-3 | — | `api/app/routers/barcode.py`, `api/app/logging.py` | A barcode says what someone eats. It travels in the POST body, `httpx`'s URL logging is off, and failures log only the error type. Open Food Facts and USDA receive the number and nothing about the person. Camera frames never leave the phone. |
+| AUTH-3 | — | `api/app/rate_limit.py` | Signed-in users only, 20 a minute per IP. |
+
 ## Open: student tasks
 
 | Rule | Sev | Where | Problem | Suggested fix |

@@ -30,6 +30,10 @@ struct LogMealFlow: View {
             MealPhotoSheet(model: model)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $model.showBarcodeSheet) {
+            BarcodeSheet(model: model)
+                .presentationDetents([.large])
+        }
         #endif
         .onChange(of: model.completed) { _, done in
             if done { router.sheet = nil }
@@ -317,6 +321,7 @@ struct MealItemIngredientsCard: View {
         switch item.origin {
         case .tile: return " • saved tile"
         case .photo: return " • from your photo"
+        case .barcode: return " • from its barcode"
         case .typed: return ""
         }
     }
@@ -328,6 +333,12 @@ struct MealItemIngredientsCard: View {
         return item.photoConfidence == "low"
             ? "Read with low confidence — please check every ingredient."
             : "Read from your photo. Check it before logging."
+    }
+
+    private var barcodeNote: String? {
+        guard item.origin == .barcode else { return nil }
+        if let note = item.barcodeNote { return note }
+        return "Check these against the package; recipes change."
     }
 
     var body: some View {
@@ -360,6 +371,16 @@ struct MealItemIngredientsCard: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: "camera").foregroundStyle(TTColor.primary)
                         Text(note).font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
+                    }
+                }
+                if let note = barcodeNote {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "barcode").foregroundStyle(TTColor.primary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(note)
+                            if let source = item.barcodeSource { Text("Source: \(source)") }
+                        }
+                        .font(TTFont.caption).foregroundStyle(TTColor.textSecondary)
                     }
                 }
                 IngredientEditor(input: $item.ingredientInput, ingredients: $item.ingredients)

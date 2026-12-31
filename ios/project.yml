@@ -57,7 +57,7 @@ targets:
         # Reading a meal or an ingredient label. The library picker needs no
         # string of its own. Debug reads Config/Info-Debug.plist instead of this
         # file, so the same key has to be in both or the camera traps there.
-        NSCameraUsageDescription: TasteTrace uses the camera only to photograph a meal or an ingredient label. The photo is read and then discarded; it is never saved.
+        NSCameraUsageDescription: TasteTrace uses the camera to photograph a meal or an ingredient label, and to scan a food's barcode. Photos are read and then discarded; they are never saved.
     settings:
       configs:
         Debug:

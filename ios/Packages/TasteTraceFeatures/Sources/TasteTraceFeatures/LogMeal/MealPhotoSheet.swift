@@ -8,10 +8,6 @@ import UIKit
 #endif
 
 /// The three ways to add a food: photograph it, scan it, or type it.
-///
-/// The barcode tile is deliberately disabled rather than tappable. A button that
-/// opens an apology is worse than one that plainly says it is not ready, and
-/// leaving the scanner out also keeps the camera permission wording honest.
 struct MealInputMethodCard: View {
     @Bindable var model: LogMealViewModel
     /// Moves the keyboard into the name field, which is the third option.
@@ -32,11 +28,12 @@ struct MealInputMethodCard: View {
                 .disabled(model.isAnalyzingPhoto)
                 #endif
 
-                SecondaryButton("Barcode", systemImage: "barcode.viewfinder") {}
-                    .disabled(true)
-                    .overlay(alignment: .topTrailing) {
-                        StatusBadge("Soon", tone: .info).offset(x: 6, y: -8)
-                    }
+                #if canImport(UIKit)
+                SecondaryButton("Barcode", systemImage: "barcode.viewfinder") {
+                    model.openBarcodeSheet()
+                }
+                .disabled(model.isAnalyzingPhoto)
+                #endif
 
                 SecondaryButton("Type it", systemImage: "pencil", action: focusTyping)
             }
