@@ -25,7 +25,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>TasteTrace uses the camera only to photograph a meal or an ingredient label. The photo is read and then discarded; it is never saved.</string>
+	<string>TasteTrace uses the camera to photograph a meal or an ingredient label, and to scan a food's barcode. Photos are read and then discarded; they are never saved.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

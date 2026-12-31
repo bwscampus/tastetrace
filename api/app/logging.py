@@ -37,6 +37,9 @@ def configure_logging(level: int = logging.INFO) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+    # httpx logs every URL it calls. A barcode lookup's URL names the product, and
+    # what someone eats does not belong in a log line.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     for noisy in ("uvicorn.access", "uvicorn.error"):
         logging.getLogger(noisy).handlers = [handler]
         logging.getLogger(noisy).propagate = False

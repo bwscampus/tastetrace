@@ -125,12 +125,20 @@ Deleting `app/` and its Railway service closed these rather than deferring them.
 
 Out of scope for round 1 (still open above): email verification, Drizzle migrations instead of `db:push`, a staging environment (Debug builds still hit the production API), field-level encryption, duplicate health data across the two databases, RLS, the Tailwind 4 upgrade, and the design-system unification.
 
+## Barcode lookup
+
+| Rule | Sev | Where | Note |
+|---|---|---|---|
+| API-7 | — | `api/app/barcode/lookup.py` | The number is reduced to validated digits before it goes into a URL, hosts are fixed and redirects are not followed, so a caller cannot steer the request. Outside text is length-capped and returned as plain JSON. |
+| API-8 / PRIV-3 | — | `api/app/routers/barcode.py`, `api/app/logging.py` | A barcode says what someone eats. It travels in the POST body, `httpx`'s URL logging is off, and failures log only the error type. Open Food Facts and USDA receive the number and nothing about the person. Camera frames never leave the phone. |
+| AUTH-3 | — | `api/app/rate_limit.py` | Signed-in users only, 20 a minute per IP. |
+
 ## Open: student tasks
 
 | Rule | Sev | Where | Problem | Suggested fix |
 |---|---|---|---|---|
 | PRIV-1 / PRIV-3 | **High** | `landing/index.html`, App Store listing | There's no privacy policy, though the product collects emails and **health data** (symptoms, sensitivities). App Store submission needs a privacy-policy URL. A medical disclaimer is now shown and recorded at onboarding (see above), A privacy policy is now live at `landing/privacy.html` and linked from the landing footer (2026-10-28), but it says we collect no photos and doesn't name the AI provider, so it does not yet cover photo recognition. **Meal photo recognition is gated behind that:** `PHOTO_RECOGNITION_ENABLED` defaults to false and the route answers 503, so no photo leaves a device until the policy is live. | **Owner action (teacher):** approve wording. Then link it from the iOS sign-up (landing done), and only then set `PHOTO_RECOGNITION_ENABLED=true` on `tastetrace-api`. The wording needs to name the model provider (OpenAI) that photos are sent to, are never stored by us, state their retention and training terms — **re-check those against OpenAI's current policy, since this moved off Anthropic on 2026-10-08 and the old wording described Anthropic's terms** — and that the resulting text is an ordinary meal entry covered by account deletion. |
-| AUTH-2 | Med | `api/` | Emails are never verified. | fastapi-users has a verify router. Require verification before data sharing or export. |
+| AUTH-2 | Med | `api/` | Emails are never verified. With `WELCOME_EMAIL_ENABLED` or `CHECK_IN_EMAIL_ENABLED` on, someone can therefore sign up with another person's address and have those two emails sent to them. Limited by one account per address, the `/register` rate limit, and emails that contain nothing the sender typed. | fastapi-users has a verify router. Require verification before data sharing or export. |
 | OPS-5 | Med | `ios/Config/Debug.xcconfig:9` | Debug builds talk to the **production** API, so test data lands in prod. | Point Debug at a staging API (a Railway `staging` environment). |
 | DB-4 | Low | `api/app/db.py` | No explicit TLS. | Confirm `DATABASE_URL` uses `*.railway.internal`. |
 | FE-4 | Low | iOS `Info.plist` | Portrait-only and light-mode-only. | Revisit for accessibility (Dynamic Type, dark mode). |

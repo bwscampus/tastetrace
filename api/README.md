@@ -121,3 +121,37 @@ cd ../ios/Packages/TasteTraceAPI && swift run apismoke https://<host>
 ```
 
 Then point `ios/Config/Debug.xcconfig` at the host and rebuild.
+
+### Barcode lookup
+
+`POST /api/foods/barcode` finds a packaged food's name and ingredients
+(`app/barcode/`). It asks Open Food Facts, which needs no key, then USDA's
+Branded Foods if `USDA_API_KEY` is set (free:
+<https://fdc.nal.usda.gov/api-key-signup>). `OPENAI_API_KEY` is not involved.
+Only the barcode number is sent, and it is kept out of the logs.
+
+### Welcome and two-week emails
+
+- `WELCOME_EMAIL_ENABLED=true`: each new account gets one email at signup.
+- `CHECK_IN_EMAIL_ENABLED=true`: each account gets one email 14 days after
+  signup, sent by an hourly loop in the API process (`app/email/check_in.py`).
+  Accounts already more than 17 days old when it is switched on are skipped.
+
+The words are in `app/email/templates.py`. Both ask people to reply, so make
+sure someone reads the reply address. To turn them on:
+
+1. In Resend, add `tastetrace.app` and create the DNS records it lists. Wait
+   until the domain shows as verified.
+2. Set these on `tastetrace-api` in Railway:
+   - `RESEND_API_KEY` (sealed)
+   - `EMAIL_FROM`, e.g. `TasteTrace <hello@tastetrace.app>`
+   - `EMAIL_REPLY_TO`, if replies should reach a different inbox
+   - `WELCOME_VIDEO_URL`, the how-to video; the line is left out until it is set
+   - `WELCOME_EMAIL_ENABLED=true` and/or `CHECK_IN_EMAIL_ENABLED=true`
+
+Production refuses to boot with either flag on and no key, or with the
+`resend.dev` sender. The welcome email goes out after signup has answered,
+so a Resend outage is logged (`Failed to send welcome email`) and never blocks
+an account; it is not retried. A failed two-week email is retried hourly for up
+to three days. `@example.com` addresses are skipped. The welcome email mentions
+photo logging only while `PHOTO_RECOGNITION_ENABLED` is on.

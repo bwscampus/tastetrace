@@ -61,10 +61,23 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str | None = None
     EMAIL_FROM: str = "onboarding@resend.dev"
 
-    # Password reset is the only thing that sends mail. Turning it off drops
-    # the two reset routes entirely (404 rather than a 202 that delivers
-    # nothing) and lets production boot without a Resend key. The iOS app has
-    # no reset screen yet; turn this back on with the key in the same deploy.
+    # Where replies go. Set it when EMAIL_FROM is an address nobody reads, or
+    # when the inbox people should reach lives somewhere else (a Gmail account,
+    # say, which Resend cannot send *from*). Unset: replies go to EMAIL_FROM.
+    EMAIL_REPLY_TO: str | None = None
+
+    # One email to each new account, sent after /register has answered. Off by
+    # default: it needs a Resend key and a verified sending domain first.
+    WELCOME_EMAIL_ENABLED: bool = False
+    # The how-to video linked from the welcome email. Unset leaves the line out.
+    WELCOME_VIDEO_URL: str | None = None
+    # One email to each account two weeks after signup (app/email/check_in.py).
+    CHECK_IN_EMAIL_ENABLED: bool = False
+
+    # Turning password reset off drops the two reset routes entirely (404
+    # rather than a 202 that delivers nothing) and lets production boot without
+    # a Resend key. The iOS app has no reset screen yet; turn this back on with
+    # the key in the same deploy.
     PASSWORD_RESET_ENABLED: bool = True
 
     SESSION_COOKIE_NAME: str = "session"
@@ -102,6 +115,13 @@ class Settings(BaseSettings):
     # generous; it exists to bound what we are willing to decode.
     MAX_PHOTO_BYTES: int = 4 * 1024 * 1024
 
+    # Barcode lookup. Open Food Facts needs no key; USDA's free one
+    # (https://fdc.nal.usda.gov/api-key-signup) adds a second place to look.
+    USDA_API_KEY: str | None = None
+    # Open Food Facts asks every app to say who it is.
+    FOOD_LOOKUP_USER_AGENT: str = "TasteTrace/1.0 (https://tastetrace.app)"
+    BARCODE_TIMEOUT_SECONDS: float = 6.0
+
     # The landing page is a different origin, so the waitlist endpoint answers
     # CORS for itself. Deliberately NOT ALLOWED_ORIGINS: that installs the shared
     # CORS middleware with credentials across every route, auth included, for the
@@ -124,6 +144,8 @@ class Settings(BaseSettings):
     # Per IP, in middleware, so a flood never reaches the body decode.
     RATE_LIMIT_MEAL_PHOTO: str = "20/hour"
     RATE_LIMIT_WAITLIST: str = "20/hour"
+    # Open Food Facts allows this server about 100 lookups a minute in total.
+    RATE_LIMIT_BARCODE: str = "20/minute"
 
     # Extra CSP sources a project needs on top of the strict 'self' baseline.
     CSP_ALLOW_INLINE_STYLES: bool = False
@@ -195,6 +217,15 @@ class Settings(BaseSettings):
                 "RESEND_API_KEY is required: password reset cannot send mail "
                 "without it (or set PASSWORD_RESET_ENABLED=false to drop the "
                 "reset routes)"
+            )
+        if (self.WELCOME_EMAIL_ENABLED or self.CHECK_IN_EMAIL_ENABLED) and (
+            not self.RESEND_API_KEY
+            or self.EMAIL_FROM.strip().rstrip(">").endswith("@resend.dev")
+        ):
+            problems.append(
+                "WELCOME_EMAIL_ENABLED and CHECK_IN_EMAIL_ENABLED need "
+                "RESEND_API_KEY and an EMAIL_FROM on a domain verified in Resend: the resend.dev sender only "
+                "delivers to the Resend account owner"
             )
         if self.ALLOWED_HOSTS == ["*"]:
             problems.append(

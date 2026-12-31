@@ -16,16 +16,26 @@ from app.config import settings
 
 logger = logging.getLogger("app.email")
 
+# Reserved by RFC 2606: no mailbox can exist here. The iOS smoke test registers
+# @example.com accounts against the live API, and bounces from those would count
+# against the sending domain's reputation.
+UNDELIVERABLE_DOMAINS = {"example.com", "example.net", "example.org"}
+
 
 class EmailNotConfigured(RuntimeError):
     pass
 
 
-async def send_email(to: str, subject: str, html: str) -> None:
+async def send_email(
+    to: str, subject: str, html: str, *, idempotency_key: str | None = None
+) -> None:
     """Send one email.
 
     The resend SDK is synchronous, so it runs in a worker thread to avoid
     blocking the event loop.
+
+    Resend drops a repeat of the same idempotency key for 24 hours, so a caller
+    that retries after a timeout cannot deliver the message twice.
     """
     if not settings.RESEND_API_KEY:
         raise EmailNotConfigured(
@@ -40,9 +50,15 @@ async def send_email(to: str, subject: str, html: str) -> None:
         "subject": subject,
         "html": html,
     }
+    if settings.EMAIL_REPLY_TO:
+        params["reply_to"] = settings.EMAIL_REPLY_TO
+
+    options: resend.Emails.SendOptions | None = (
+        {"idempotency_key": idempotency_key} if idempotency_key else None
+    )
 
     def _send() -> str | None:
-        sent = resend.Emails.send(params)
+        sent = resend.Emails.send(params, options)
         return sent.get("id") if isinstance(sent, dict) else None
 
     message_id = await asyncio.to_thread(_send)

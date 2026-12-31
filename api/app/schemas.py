@@ -426,6 +426,30 @@ class MealPhotoRead(CamelModel):
     message: str | None = None
 
 
+# ── Barcodes ────────────────────────────────────────────────────────────────
+
+
+class BarcodeRequest(CamelModel):
+    barcode: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=20)]
+
+
+class BarcodeProductRead(CamelModel):
+    """The same food fields as MealPhotoRead, so the editor treats both alike."""
+
+    found: bool
+    name: str = ""
+    ingredients: list[IngredientDetail] = Field(default_factory=list)
+    contains_gluten: bool = False
+    contains_dairy: bool = False
+    contains_grains: bool = False
+    contains_sugar: bool = False
+    contains_nuts: bool = False
+    # Open Food Facts' licence asks for credit wherever its data is shown.
+    source: Literal["open_food_facts", "usda"] | None = None
+    # Always set when found is false; also when the ingredients are incomplete.
+    message: str | None = None
+
+
 # ── Waitlist ────────────────────────────────────────────────────────────────
 
 

@@ -215,6 +215,73 @@ final class MealPhotoRecognitionTests: XCTestCase {
     }
 }
 
+final class BarcodeLookupTests: XCTestCase {
+    private static let found = #"{"found":true,"name":"Cheetos Crunchy","ingredients":[{"name":"corn meal"},{"name":"whey"}],"containsGluten":false,"containsDairy":true,"containsGrains":true,"containsSugar":false,"containsNuts":false,"source":"open_food_facts","message":null}"#
+
+    @MainActor
+    private func makeModel(status: Int = 200, body: String = BarcodeLookupTests.found) -> (LogMealViewModel, StubTransport) {
+        let transport = StubTransport(status: status, body: body)
+        let session = AuthSession.make(baseURL: URL(string: "https://api.example")!, tokenStore: InMemoryTokenStore(), transport: transport)
+        let model = LogMealViewModel(env: AppEnvironment(session: session), date: Date())
+        model.openBarcodeSheet()
+        return (model, transport)
+    }
+
+    @MainActor
+    func testAScanPreFillsAFoodAndGoesToTheEditorRatherThanLogging() async {
+        let (model, _) = makeModel()
+        model.flags = [.nuts]
+        await model.lookUp(barcode: "0028400589864")
+
+        XCTAssertEqual(model.items.map(\.name), ["Cheetos Crunchy"])
+        XCTAssertEqual(model.items[0].ingredients.map(\.name), ["corn meal", "whey"])
+        XCTAssertEqual(model.items[0].origin, .barcode)
+        XCTAssertEqual(model.items[0].barcodeSource, "Open Food Facts")
+        XCTAssertEqual(model.flags, [.nuts, .dairy, .grain])
+        XCTAssertEqual(model.path, [.verify])
+        XCTAssertFalse(model.showBarcodeSheet)
+        XCTAssertFalse(model.completed, "a scan must never log by itself")
+    }
+
+    @MainActor
+    func testANameTypedFirstIsKept() async {
+        let (model, _) = makeModel()
+        model.newFoodName = "Afternoon chips"
+        await model.lookUp(barcode: "0028400589864")
+        XCTAssertEqual(model.items.map(\.name), ["Afternoon chips"])
+        XCTAssertEqual(model.newFoodName, "")
+    }
+
+    @MainActor
+    func testAMissKeepsTheScannerOpenAndTheTypedNameIntact() async {
+        let (model, _) = makeModel(status: 400, body: #"{"detail":"That isn't a food barcode."}"#)
+        model.newFoodName = "half-typed chips"
+        await model.lookUp(barcode: "0028400589865")
+        XCTAssertEqual(model.barcodeError, "That isn't a food barcode.")
+        XCTAssertTrue(model.items.isEmpty)
+        XCTAssertTrue(model.showBarcodeSheet)
+        XCTAssertEqual(model.newFoodName, "half-typed chips")
+
+        model.apply(BarcodeProduct(found: false, message: "We couldn't find that barcode."))
+        XCTAssertEqual(model.barcodeError, "We couldn't find that barcode.")
+        XCTAssertEqual(model.path, [])
+    }
+
+    @MainActor
+    func testRepeatScansDuringALookupAndResultsAfterCancelAreIgnored() async {
+        let (busy, transport) = makeModel()
+        busy.barcodeState = .lookingUp
+        await busy.lookUp(barcode: "0028400589864")
+        XCTAssertTrue(transport.requests.isEmpty)
+
+        let (cancelled, _) = makeModel()
+        cancelled.showBarcodeSheet = false
+        await cancelled.lookUp(barcode: "0028400589864")
+        XCTAssertTrue(cancelled.items.isEmpty)
+        XCTAssertEqual(cancelled.barcodeState, .idle)
+    }
+}
+
 final class MealPhotoEncodingTests: XCTestCase {
     func testALargePhotoIsScaledDownToTheLongEdge() {
         let fitted = MealPhotoEncoding.fittedSize(for: CGSize(width: 4032, height: 3024))
