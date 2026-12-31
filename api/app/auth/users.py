@@ -15,15 +15,14 @@ from app.auth.models import AccessToken, User
 from app.auth.schemas import UserCreate
 from app.config import settings
 from app.db import get_async_session
-from app.email.resend_client import EmailNotConfigured, send_email
+from app.email.resend_client import (
+    UNDELIVERABLE_DOMAINS,
+    EmailNotConfigured,
+    send_email,
+)
 from app.email.templates import reset_password_email, welcome_email
 
 logger = logging.getLogger("app.auth")
-
-# Reserved by RFC 2606: no mailbox can exist here. The iOS smoke test registers
-# @example.com accounts against the live API, and bounces from those would count
-# against the sending domain's reputation.
-UNDELIVERABLE_DOMAINS = {"example.com", "example.net", "example.org"}
 
 
 async def send_welcome_email(user_id: uuid.UUID, email: str) -> None:

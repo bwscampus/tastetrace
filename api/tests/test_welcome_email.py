@@ -69,11 +69,23 @@ async def test_mail_failure_does_not_break_signup(client, outbox, monkeypatch):
     assert response.status_code == 201, response.text
 
 
+def test_video_line_appears_only_with_a_link(monkeypatch):
+    assert "video" not in welcome_email()[1]
+    monkeypatch.setattr(settings, "WELCOME_VIDEO_URL", "https://youtu.be/x?a=1&b=2")
+    assert 'href="https://youtu.be/x?a=1&amp;b=2"' in welcome_email()[1]
+
+
+def test_photo_logging_is_mentioned_only_when_it_works(monkeypatch):
+    assert "photo" not in welcome_email()[1]
+    monkeypatch.setattr(settings, "PHOTO_RECOGNITION_ENABLED", True)
+    assert "Take a photo" in welcome_email()[1]
+
+
 async def test_reply_to_is_sent_only_when_set(monkeypatch):
     calls = []
     monkeypatch.setattr(settings, "RESEND_API_KEY", "re_test")
     monkeypatch.setattr(
-        resend_client.resend.Emails, "send", lambda params: calls.append(params)
+        resend_client.resend.Emails, "send", lambda params, options=None: calls.append(params)
     )
     await resend_client.send_email("a@example.com", "Hi", "<p>Hi</p>")
     monkeypatch.setattr(settings, "EMAIL_REPLY_TO", "team@example.com")

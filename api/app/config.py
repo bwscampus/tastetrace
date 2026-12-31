@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # One email to each new account, sent after /register has answered. Off by
     # default: it needs a Resend key and a verified sending domain first.
     WELCOME_EMAIL_ENABLED: bool = False
+    # The how-to video linked from the welcome email. Unset leaves the line out.
+    WELCOME_VIDEO_URL: str | None = None
+    # One email to each account two weeks after signup (app/email/check_in.py).
+    CHECK_IN_EMAIL_ENABLED: bool = False
 
     # Turning password reset off drops the two reset routes entirely (404
     # rather than a 202 that delivers nothing) and lets production boot without
@@ -205,13 +209,13 @@ class Settings(BaseSettings):
                 "without it (or set PASSWORD_RESET_ENABLED=false to drop the "
                 "reset routes)"
             )
-        if self.WELCOME_EMAIL_ENABLED and (
+        if (self.WELCOME_EMAIL_ENABLED or self.CHECK_IN_EMAIL_ENABLED) and (
             not self.RESEND_API_KEY
             or self.EMAIL_FROM.strip().rstrip(">").endswith("@resend.dev")
         ):
             problems.append(
-                "WELCOME_EMAIL_ENABLED needs RESEND_API_KEY and an EMAIL_FROM "
-                "on a domain verified in Resend: the resend.dev sender only "
+                "WELCOME_EMAIL_ENABLED and CHECK_IN_EMAIL_ENABLED need "
+                "RESEND_API_KEY and an EMAIL_FROM on a domain verified in Resend: the resend.dev sender only "
                 "delivers to the Resend account owner"
             )
         if self.ALLOWED_HOSTS == ["*"]:
