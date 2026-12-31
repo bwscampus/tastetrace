@@ -121,3 +121,21 @@ cd ../ios/Packages/TasteTraceAPI && swift run apismoke https://<host>
 ```
 
 Then point `ios/Config/Debug.xcconfig` at the host and rebuild.
+
+### Welcome email
+
+Each new account gets one email when `WELCOME_EMAIL_ENABLED=true`. The words are
+in `welcome_email()` in `app/email/templates.py`. To turn it on:
+
+1. In Resend, add `tastetrace.app` and create the DNS records it lists. Wait
+   until the domain shows as verified.
+2. Set these on `tastetrace-api` in Railway:
+   - `RESEND_API_KEY` (sealed)
+   - `EMAIL_FROM`, e.g. `TasteTrace <hello@tastetrace.app>`
+   - `EMAIL_REPLY_TO`, if replies should reach a different inbox
+   - `WELCOME_EMAIL_ENABLED=true`
+
+Production refuses to boot with the flag on and no key, or with the
+`resend.dev` sender. Sending happens after signup has answered, so a Resend
+outage is logged (`Failed to send welcome email`) and never blocks an account;
+it is not retried. `@example.com` addresses are skipped.

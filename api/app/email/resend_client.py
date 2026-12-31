@@ -40,6 +40,8 @@ async def send_email(to: str, subject: str, html: str) -> None:
         "subject": subject,
         "html": html,
     }
+    if settings.EMAIL_REPLY_TO:
+        params["reply_to"] = settings.EMAIL_REPLY_TO
 
     def _send() -> str | None:
         sent = resend.Emails.send(params)

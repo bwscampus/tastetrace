@@ -42,3 +42,37 @@ def reset_password_email(token: str) -> tuple[str, str]:
     </div>
     """
     return f"Reset your {settings.APP_NAME} password", html
+
+
+def welcome_email() -> tuple[str, str]:
+    """Return (subject, html) for the email a new account gets.
+
+    Takes no arguments on purpose. Signup does not verify the address, so
+    anyone can have this sent to a stranger; putting the submitted name in it
+    would let them choose some of the words too.
+    """
+    html = f"""
+    <div style="{STYLE_BODY}">
+      <h2 style="margin:0 0 12px">Welcome to TasteTrace</h2>
+      <p>Thanks for signing up. TasteTrace helps you spot patterns between
+         what you eat and how you feel. Here's how to get started:</p>
+      <ol style="padding-left:20px">
+        <li><strong>Log your meals.</strong> Include ingredients and how the
+            food was cooked when you know them.</li>
+        <li><strong>Log symptoms when they happen.</strong> Timing matters, so
+            sooner is better.</li>
+        <li><strong>Give it a couple of weeks.</strong> The more you log, the
+            more there is to find patterns in.</li>
+      </ol>
+      <p style="font-size:13px;color:#666">
+        TasteTrace suggests possible patterns. It doesn't diagnose or treat any
+        condition, so talk to a clinician about health concerns.
+      </p>
+      <p style="font-size:13px;color:#666">
+        You're getting this because this address was used to create a
+        TasteTrace account.
+        <a href="https://tastetrace.app/privacy.html">Privacy policy</a>
+      </p>
+    </div>
+    """
+    return "Welcome to TasteTrace", html

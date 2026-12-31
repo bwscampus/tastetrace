@@ -61,10 +61,19 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str | None = None
     EMAIL_FROM: str = "onboarding@resend.dev"
 
-    # Password reset is the only thing that sends mail. Turning it off drops
-    # the two reset routes entirely (404 rather than a 202 that delivers
-    # nothing) and lets production boot without a Resend key. The iOS app has
-    # no reset screen yet; turn this back on with the key in the same deploy.
+    # Where replies go. Set it when EMAIL_FROM is an address nobody reads, or
+    # when the inbox people should reach lives somewhere else (a Gmail account,
+    # say, which Resend cannot send *from*). Unset: replies go to EMAIL_FROM.
+    EMAIL_REPLY_TO: str | None = None
+
+    # One email to each new account, sent after /register has answered. Off by
+    # default: it needs a Resend key and a verified sending domain first.
+    WELCOME_EMAIL_ENABLED: bool = False
+
+    # Turning password reset off drops the two reset routes entirely (404
+    # rather than a 202 that delivers nothing) and lets production boot without
+    # a Resend key. The iOS app has no reset screen yet; turn this back on with
+    # the key in the same deploy.
     PASSWORD_RESET_ENABLED: bool = True
 
     SESSION_COOKIE_NAME: str = "session"
@@ -195,6 +204,15 @@ class Settings(BaseSettings):
                 "RESEND_API_KEY is required: password reset cannot send mail "
                 "without it (or set PASSWORD_RESET_ENABLED=false to drop the "
                 "reset routes)"
+            )
+        if self.WELCOME_EMAIL_ENABLED and (
+            not self.RESEND_API_KEY
+            or self.EMAIL_FROM.strip().rstrip(">").endswith("@resend.dev")
+        ):
+            problems.append(
+                "WELCOME_EMAIL_ENABLED needs RESEND_API_KEY and an EMAIL_FROM "
+                "on a domain verified in Resend: the resend.dev sender only "
+                "delivers to the Resend account owner"
             )
         if self.ALLOWED_HOSTS == ["*"]:
             problems.append(

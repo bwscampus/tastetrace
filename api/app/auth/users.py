@@ -5,7 +5,7 @@ import uuid
 from collections.abc import AsyncGenerator
 from typing import Optional, Union
 
-from fastapi import Depends, Request
+from fastapi import BackgroundTasks, Depends, Request
 from fastapi_users import BaseUserManager, InvalidPasswordException, UUIDIDMixin
 from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 from sqlalchemy import delete
@@ -16,9 +16,23 @@ from app.auth.schemas import UserCreate
 from app.config import settings
 from app.db import get_async_session
 from app.email.resend_client import EmailNotConfigured, send_email
-from app.email.templates import reset_password_email
+from app.email.templates import reset_password_email, welcome_email
 
 logger = logging.getLogger("app.auth")
+
+# Reserved by RFC 2606: no mailbox can exist here. The iOS smoke test registers
+# @example.com accounts against the live API, and bounces from those would count
+# against the sending domain's reputation.
+UNDELIVERABLE_DOMAINS = {"example.com", "example.net", "example.org"}
+
+
+async def send_welcome_email(user_id: uuid.UUID, email: str) -> None:
+    """Runs after the response has gone out, so failures can only be logged."""
+    subject, html = welcome_email()
+    try:
+        await send_email(email, subject, html)
+    except Exception:
+        logger.exception("Failed to send welcome email for %s", user_id)
 
 
 class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
@@ -29,6 +43,14 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     )
 
     MIN_PASSWORD_LENGTH = 8
+
+    def __init__(
+        self,
+        user_db: SQLAlchemyUserDatabase,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
+        super().__init__(user_db)
+        self.background_tasks = background_tasks
 
     async def validate_password(
         self, password: str, user: Union[UserCreate, User]
@@ -56,6 +78,12 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
         self, user: User, request: Optional[Request] = None
     ) -> None:
         logger.info("Registered user %s", user.id)
+        if not settings.WELCOME_EMAIL_ENABLED or self.background_tasks is None:
+            return
+        if user.email.rpartition("@")[2].lower() in UNDELIVERABLE_DOMAINS:
+            return
+        # In the background so a slow or failing Resend never delays signup.
+        self.background_tasks.add_task(send_welcome_email, user.id, user.email)
 
     async def on_after_forgot_password(
         self, user: User, token: str, request: Optional[Request] = None
@@ -104,6 +132,7 @@ async def get_user_db(
 
 
 async def get_user_manager(
+    background_tasks: BackgroundTasks,
     user_db: SQLAlchemyUserDatabase = Depends(get_user_db),
 ) -> AsyncGenerator[UserManager, None]:
-    yield UserManager(user_db)
+    yield UserManager(user_db, background_tasks)
