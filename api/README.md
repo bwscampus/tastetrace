@@ -122,6 +122,14 @@ cd ../ios/Packages/TasteTraceAPI && swift run apismoke https://<host>
 
 Then point `ios/Config/Debug.xcconfig` at the host and rebuild.
 
+### When a deploy is skipped
+
+Railway waits for every GitHub check on the commit, the iOS build included. If
+any of them fails it marks the deploy "Skipped - CI check suite failed", and it
+did not pick the commit up again when the iOS build was re-run and passed
+(2026-12-31). To get the API out, either use "Deploy Latest Commit" on
+`tastetrace-api` in Railway, or merge another change under `api/` into `main`.
+
 ### Barcode lookup
 
 `POST /api/foods/barcode` finds a packaged food's name and ingredients
